@@ -139,7 +139,7 @@ details.arrange summary { min-height: var(--hit); display: flex; align-items: ce
 .toasts { position: absolute; z-index: 3; right: 20px; bottom: 20px; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; pointer-events: none; }
 .toast { padding: 8px 12px; background: var(--bg); border: 1px solid var(--line); font: 12px var(--mono); animation: chipin 0.25s; max-width: 320px; }
 .toast .d { color: var(--accent-text); margin-right: 6px; }
-.lay-phone .toasts, .lay-phoneq .toasts { right: auto; left: 50%; transform: translateX(-50%); bottom: auto; top: 8px; align-items: center; width: max-content; max-width: calc(100% - 120px); }
+.lay-phone .toasts, .lay-phoneq .toasts { right: auto; left: 50%; transform: translateX(-50%); bottom: auto; top: 64px; align-items: center; width: max-content; max-width: calc(100% - 120px); }
 .lay-phoneq .toasts { max-width: calc(100% - 200px); }
 
 .scale { position: absolute; z-index: 2; left: 20px; bottom: 20px; display: flex; align-items: flex-end; gap: 8px; }

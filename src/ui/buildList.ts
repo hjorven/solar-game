@@ -149,10 +149,11 @@ export function createBuildList(ctx: Ctx) {
       const n = count(s, r.id);
       setText(r.n, int(n));
       const b = BUILDING[r.id];
-      let sub = r.id === "foundry" ? t("b.foundry.out", { v: outputEach(ctx, r.id) }) : r.id === "calib" ? t("b.calib.out") : t("build.each", { v: outputEach(ctx, r.id) });
-      if (b.milestones) sub += " · " + t("build.ms", { n: NEXT_MS(n) });
-      if (automated(ctx, r.id)) sub += " · " + t("build.auto");
-      setText(r.sub, sub);
+      const parts = [r.id === "foundry" ? t("b.foundry.out", { v: outputEach(ctx, r.id) }) : r.id === "calib" ? t("b.calib.out") : t("build.each", { v: outputEach(ctx, r.id) })];
+      if (b.milestones) parts.push(t("build.ms", { n: NEXT_MS(n) }));
+      if (automated(ctx, r.id)) parts.push(t("build.auto"));
+      // lines break only between the parts, never inside "×2 at 10"
+      setText(r.sub, parts.map((x) => x.replace(/ /g, "\u00a0")).join(" · "));
       let kq = ctx.qty === "max" ? maxAffordable(s, r.id) : ctx.qty;
       const showK = Math.max(1, kq);
       const c = buildingCost(s, r.id, showK);

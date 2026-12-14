@@ -477,12 +477,29 @@ export function createUI(ctx: Ctx, root: HTMLElement, hooks: { openMenu: () => v
   }
 
   // ---------- floating tap text ----------
-  function floatText(text: string) {
-    if (document.documentElement.classList.contains("reduced")) return;
+  // taps within 300 ms add up in one label, so fast tapping stays readable
+  let tapSum = 0;
+  let tapAt = 0;
+  let tapEl: HTMLElement | null = null;
+  function tapFloat(gain: number) {
+    const now = performance.now();
+    if (tapEl && tapEl.isConnected && now - tapAt < 300) {
+      tapSum += gain;
+      tapEl.textContent = "+" + energy(tapSum);
+      return;
+    }
+    tapSum = gain;
+    tapAt = now;
+    tapEl = floatText("+" + energy(gain));
+  }
+
+  function floatText(text: string): HTMLElement | null {
+    if (document.documentElement.classList.contains("reduced")) return null;
     const r = sceneArea.getBoundingClientRect();
     const el = h("div", { class: "fly-text", style: `position:absolute;z-index:3;left:${r.width / 2 - 30 + (Math.random() * 60 - 30)}px;top:${r.height * 0.4}px;font:13px var(--mono);color:var(--accent-text);pointer-events:none` }, text);
     sceneArea.append(el);
     el.animate([{ transform: "translateY(0)", opacity: 1 }, { transform: "translateY(-40px)", opacity: 0 }], { duration: 900, easing: "ease-out" }).onfinish = () => el.remove();
+    return el;
   }
 
   ctx.flyFrom = (el: Element) => {
@@ -580,7 +597,7 @@ export function createUI(ctx: Ctx, root: HTMLElement, hooks: { openMenu: () => v
           ctx.scene.event({ type: "tap" });
           fx.click();
           vibrate(5, vib);
-          floatText("+" + energy(e.gain));
+          tapFloat(e.gain);
           break;
         case "purchase":
           if (!e.auto) ctx.scene.event({ type: "purchase", building: e.building });
@@ -624,6 +641,7 @@ export function createUI(ctx: Ctx, root: HTMLElement, hooks: { openMenu: () => v
           }
           break;
         case "finalActBegan":
+          if (hintText === t("hint.ring11")) hintUntil = 0;
           ctx.scene.event({ type: "finalActBegan" });
           setText(liveAssert, t("a11y.finalAct"));
           root.classList.add("dim-final");

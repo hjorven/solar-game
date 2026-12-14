@@ -27,6 +27,10 @@ const states = [
   { name: "prestige", run: "s.done", prestige: true },
   { name: "p4", run: "s.phase >= 4", tab: "build" },
   { name: "stars", run: "s.done", tab: "stars" },
+  { name: "de-p5", run: "s.swarms[0].closed >= 3", tab: "swarm", settings: { lang: "de" } },
+  { name: "paper-p3", run: "s.phase >= 3", tab: "build", settings: { paper: true } },
+  { name: "menu", run: "s.phase >= 2", menu: true },
+  { name: "welcome", run: "s.phase >= 2", away: 3 * 3600 },
 ];
 
 const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
@@ -39,7 +43,10 @@ for (const d of devices) {
     page.on("console", (m) => m.type() === "error" && !/GPU stall|ReadPixels/.test(m.text()) && errors.push(`${d.name}/${st.name}: ${m.text()}`));
     page.on("pageerror", (e) => errors.push(`${d.name}/${st.name}: ${e}`));
     await page.goto(base + "/404.html");
-    await page.evaluate(() => localStorage.clear());
+    await page.evaluate((st) => {
+      localStorage.clear();
+      if (st) localStorage.setItem("solarsails.settings.v1", JSON.stringify(st));
+    }, st.settings ?? null);
     await page.goto(base + "/?debug=1");
     await page.waitForFunction(() => window.__debug);
     await page.evaluate((c) => {
@@ -49,13 +56,26 @@ for (const d of devices) {
       document.getElementById("debug").style.display = "none";
     }, st.run);
     await page.waitForTimeout(1500);
-    if (st.prestige) {
+    if (st.away) {
+      await page.evaluate(() => window.__solar.save());
+      await page.addInitScript((away) => {
+        if (sessionStorage.getItem("shifted")) return;
+        sessionStorage.setItem("shifted", "1");
+        const f = JSON.parse(localStorage.getItem("solarsails.save.v1"));
+        f.savedAt -= away * 1000;
+        localStorage.setItem("solarsails.save.v1", JSON.stringify(f));
+      }, st.away);
+      await page.reload();
+      await page.waitForTimeout(2500);
+    } else if (st.menu) {
+      await page.getByRole("button", { name: /^(Menu|Menü)$/ }).click();
+    } else if (st.prestige) {
       await page.locator(".goal").first().click();
       await page.waitForTimeout(1800);
     } else if (st.tab === "stars" && d.name === "pc") {
       await page.getByRole("button", { name: "Stars" }).first().click().catch(() => {});
     } else if (st.tab) {
-      const tab = page.getByRole("tab", { name: { build: "Build", swarm: "Swarm", stars: "Stars" }[st.tab] });
+      const tab = page.getByRole("tab", { name: { build: /^(Build|Bauen)$/, swarm: /^(Swarm|Schwarm)$/, stars: /^(Stars|Sterne)$/ }[st.tab] });
       if (await tab.isVisible().catch(() => false)) await tab.click();
     }
     await page.waitForTimeout(800);
