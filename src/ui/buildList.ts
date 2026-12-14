@@ -11,6 +11,7 @@ import {
   bonusOf,
   factoryRate,
   type BuildingId,
+  type GameState,
 } from "../core/index.ts";
 import { t } from "../i18n/i18n.ts";
 import { vibrate } from "../audio/engine.ts";
@@ -105,7 +106,7 @@ export function createBuildList(ctx: Ctx) {
     }
     const maxPh = Math.max(0, ...folded.map((id) => BUILDING[id].phase));
     if (folded.length || expanded) {
-      const lbl = expanded ? t("build.hide") : t("build.collapsed", { n: maxPh, k: folded.length });
+      const lbl = expanded ? t("build.hide") : t(maxPh <= 1 ? "build.collapsed1" : "build.collapsed", { n: maxPh, k: folded.length });
       const b = h("button", { type: "button", class: "collapsed", "aria-expanded": String(expanded) }, h("span", null, (expanded ? "▾ " : "▸ ") + lbl), h("span", { class: "dot" }, expanded ? "" : t("build.auto") + " ●"));
       b.addEventListener("click", () => {
         expanded = !expanded;
@@ -157,7 +158,7 @@ export function createBuildList(ctx: Ctx) {
       const c = buildingCost(s, r.id, showK);
       const ok = (ctx.qty === "max" ? kq > 0 : true) && c.E <= s.E && c.M <= s.M;
       toggle(r.btn, "off", !ok);
-      setText(r.q, ok ? "+" + int(showK) : waitText(timeToAfford(s, c.E, c.M)));
+      setText(r.q, ok ? "+" + int(showK) : waitText(waitFor(s, c.E, c.M)));
       setText(r.c, energy(c.E));
       setText(r.c2, c.M > 0 ? mass(c.M) : "");
       r.c2.hidden = c.M <= 0;
@@ -195,6 +196,17 @@ export function createBuildList(ctx: Ctx) {
       update();
     },
   };
+}
+
+/** like timeToAfford, but falls back to gross income while automation eats the net flow */
+export function waitFor(s: GameState, costE: number, costM = 0): number {
+  const net = timeToAfford(s, costE, costM);
+  if (Number.isFinite(net)) return net;
+  const rE = s.m.flowE > 0 ? s.m.flowE : s.m.P;
+  const rM = s.m.flowM > 0 ? s.m.flowM : s.m.massRate;
+  const tE = costE <= s.E ? 0 : rE > 0 ? (costE - s.E) / rE : Infinity;
+  const tM = costM <= s.M ? 0 : rM > 0 ? (costM - s.M) / rM : Infinity;
+  return Math.max(tE, tM);
 }
 
 export function waitText(sec: number): string {

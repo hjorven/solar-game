@@ -141,6 +141,7 @@
   "build.ms": "×2 bei {n}",
   "build.msNow": "×{m} Meilenstein",
   "build.collapsed": "Phasen 1–{n} · {k} Gebäude · automatisch",
+  "build.collapsed1": "Phase 1 · {k} Gebäude · automatisch",
   "build.showAll": "Alle zeigen",
   "build.hide": "Einklappen",
   "build.upgrades": "Verbesserungen",

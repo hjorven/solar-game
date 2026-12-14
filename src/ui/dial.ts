@@ -163,8 +163,8 @@ export function createDial(ctx: Ctx) {
     if (s.star.rules.includes("belt") && s.swarms[0].closed === 7 && !s.owned.includes("graphene")) {
       setText(ringK, t("dial.ringIn", { n: 8 }));
       setText(ringV, t("dial.locked8"));
-    } else if (f.ring) {
-      setText(ringK, t("dial.ringIn", { n: f.ring }));
+    } else if (f.ring && !s.finalAct) {
+      setText(ringK, t(f.settling ? "dial.ring" : "dial.ringIn", { n: f.ring }));
       setText(ringV, f.settling ? t("dial.settling") : f.seconds === null ? "—" : "≈ " + dur(f.seconds));
     } else {
       setText(ringK, t("hud.coverage"));

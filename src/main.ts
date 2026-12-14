@@ -99,6 +99,7 @@ const ctx: Ctx = {
   setTab(tab: TabName) {
     ctx.tab = tab;
     ui.layout();
+    if (tab === "stars") ui.stars.refresh();
   },
   toast() {},
   saveNow,

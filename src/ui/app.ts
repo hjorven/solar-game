@@ -26,7 +26,7 @@ import { createProjects } from "./projects.ts";
 import { createDial } from "./dial.ts";
 import { createStars, sampleHistory } from "./stars.ts";
 import { hideInfo } from "./infoCard.ts";
-import { waitText } from "./buildList.ts";
+import { waitFor, waitText } from "./buildList.ts";
 
 const ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
 const SCALE = ["1 m", "10,000 km", "100,000 km", "1 AU", "0.1 AU"];
@@ -331,7 +331,7 @@ export function createUI(ctx: Ctx, root: HTMLElement, hooks: { openMenu: () => v
         const parts: string[] = [];
         if (g.costM > 0) parts.push(t("goal.of", { have: mass(Math.min(s.M, g.costM)), need: mass(g.costM) }));
         parts.push(t("goal.of", { have: energy(Math.min(s.E, g.costE)), need: energy(g.costE) }));
-        parts.push(waitText(g.seconds));
+        parts.push(waitText(Number.isFinite(g.seconds) ? g.seconds : waitFor(s, g.costE, g.costM)));
         detail = parts.join(" · ");
         p = Math.min(s.E / g.costE, g.costM > 0 ? s.M / g.costM : 1);
       }
@@ -341,7 +341,7 @@ export function createUI(ctx: Ctx, root: HTMLElement, hooks: { openMenu: () => v
       else if (g.seconds === null) title = t("goal.ringUnknown", { n: g.ring });
       else title = t("goal.ring", { n: g.ring, t: dur(g.seconds) });
       if (s.swarms.every((w) => w.closed >= 11) && !s.finalAct) detail = t("hint.ring11");
-      else detail = `${t("hud.ringOf", { n: Math.min(12, s.swarms[0].closed + 1) })} · ${coverageStr(totalCoverage(s))}`;
+      else detail = `${t("hud.ringOf", { n: Math.min(12, s.swarms[0].closed + 1) })} · ${t("hud.coverage")} ${coverageStr(totalCoverage(s))}`;
       p = g.fill;
     } else if (g.kind === "finalAct") {
       title = t("goal.finalAct", { p: pct(g.coverage, 1) });

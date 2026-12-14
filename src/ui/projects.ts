@@ -8,7 +8,6 @@ import {
   currentProject,
   projectCost,
   queue,
-  timeToAfford,
   upgradeCost,
   type ProjectId,
 } from "../core/index.ts";
@@ -17,7 +16,7 @@ import { vibrate } from "../audio/engine.ts";
 import type { Ctx } from "./ctx.ts";
 import { h, setText, toggle, clear, setAttr } from "./dom.ts";
 import { energy, mass } from "./format.ts";
-import { waitText } from "./buildList.ts";
+import { waitFor, waitText } from "./buildList.ts";
 
 interface Item {
   id: string;
@@ -122,7 +121,7 @@ export function createProjects(ctx: Ctx) {
       const ok = !blocked && s.E >= costE && s.M >= it.costM;
       toggle(r.btn, "off", !ok);
       r.btn.disabled = blocked;
-      setText(r.q, blocked ? t("goal.needs", { x: t("u." + it.blockedBy) }) : ok ? t("proj.buy") : waitText(timeToAfford(s, costE, it.costM)));
+      setText(r.q, blocked ? t("goal.needs", { x: t("u." + it.blockedBy) }) : ok ? t("proj.buy") : waitText(waitFor(s, costE, it.costM)));
       setText(r.c, energy(costE));
       setText(r.c2, it.costM > 0 ? mass(it.costM) : "");
       r.c2.hidden = it.costM <= 0;
