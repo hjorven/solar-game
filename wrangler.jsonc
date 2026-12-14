@@ -1,0 +1,17 @@
+// Cloudflare Worker for solar.jorven.de (static assets only, no worker script).
+// Workers Builds runs on every push to main: build "npm ci && npm run build", deploy "npx wrangler deploy".
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "jorven-solar-game",
+  "compatibility_date": "2026-12-14",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page"
+  },
+  "routes": [
+    { "pattern": "solar.jorven.de", "custom_domain": true }
+  ],
+  // Only the one address: localStorage is per origin, a second address would split save games.
+  "workers_dev": false,
+  "preview_urls": false
+}
