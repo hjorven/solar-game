@@ -1,0 +1,93 @@
+// Orbit camera rig: drag rotates (yaw free, pitch ±60°), inertia 0.9 per 60 Hz frame,
+// zoom 0.6..1.6 inside a board, idle return after 20 s with slow drift (0.5°/s).
+import type { PerspectiveCamera, Vector3 } from "three";
+
+export const ZOOM_MIN = 0.6;
+export const ZOOM_MAX = 1.6;
+const PITCH_MAX = (60 * Math.PI) / 180;
+const DRIFT = (0.5 * Math.PI) / 180;
+export const IDLE_AFTER = 20;
+
+export class CameraRig {
+  yaw = 0;
+  pitch = 0.3;
+  zoom = 1;
+  zoomTarget = 1;
+  vYaw = 0;
+  vPitch = 0;
+  defYaw = 0;
+  defPitch = 0.3;
+  dragging = false;
+
+  reset(defYaw: number, defPitch: number, zoom = 1): void {
+    this.defYaw = this.yaw = defYaw;
+    this.defPitch = this.pitch = defPitch;
+    this.zoom = this.zoomTarget = zoom;
+    this.vYaw = this.vPitch = 0;
+  }
+
+  drag(dxCss: number, dyCss: number, dt: number): void {
+    const k = 0.006;
+    const dy = dxCss * k, dp = dyCss * k;
+    this.yaw += dy;
+    this.pitch = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, this.pitch + dp));
+    if (dt > 0) {
+      const f = Math.min(1, dt * 60) / Math.max(1e-3, dt * 60);
+      this.vYaw = dy * f;
+      this.vPitch = dp * f;
+    }
+  }
+
+  /** returns true if zoom pushed beyond an edge: -1 = beyond min (zoom out), +1 = beyond max */
+  zoomBy(factor: number): -1 | 0 | 1 {
+    const z = this.zoomTarget * factor;
+    if (z < ZOOM_MIN - 1e-6) {
+      const was = this.zoomTarget;
+      this.zoomTarget = ZOOM_MIN;
+      return was <= ZOOM_MIN + 1e-3 ? -1 : 0;
+    }
+    if (z > ZOOM_MAX + 1e-6) {
+      const was = this.zoomTarget;
+      this.zoomTarget = ZOOM_MAX;
+      return was >= ZOOM_MAX - 1e-3 ? 1 : 0;
+    }
+    this.zoomTarget = z;
+    return 0;
+  }
+
+  step(dt: number, idleFor: number, reduced: boolean): void {
+    const f = Math.pow(0.9, dt * 60);
+    if (!this.dragging) {
+      this.yaw += this.vYaw * dt * 60;
+      this.pitch += this.vPitch * dt * 60;
+      this.vYaw *= f;
+      this.vPitch *= f;
+      if (this.pitch > PITCH_MAX) { this.pitch = PITCH_MAX; this.vPitch = 0; }
+      if (this.pitch < -PITCH_MAX) { this.pitch = -PITCH_MAX; this.vPitch = 0; }
+    }
+    if (idleFor > IDLE_AFTER && !this.dragging) {
+      const e = 1 - Math.exp(-dt * 0.6);
+      this.pitch += (this.defPitch - this.pitch) * e;
+      this.zoomTarget += (1 - this.zoomTarget) * e;
+      if (!reduced) this.yaw += DRIFT * dt;
+    }
+    // damped zoom, settles on the target
+    const ez = 1 - Math.exp(-dt * 10);
+    this.zoom += (this.zoomTarget - this.zoom) * ez;
+    if (Math.abs(this.zoom - this.zoomTarget) < 1e-4) this.zoom = this.zoomTarget;
+  }
+}
+
+/** Place a camera around target so that radius `fit` fills the shorter side at zoom 1. */
+export function placeCamera(cam: PerspectiveCamera, target: Vector3, fit: number, yaw: number, pitch: number, zoom: number, aspect: number): void {
+  const t = Math.tan((cam.fov * Math.PI) / 360);
+  const dist = fit / (t * Math.min(1, aspect)) / zoom;
+  const cp = Math.cos(pitch);
+  cam.position.set(target.x + Math.sin(yaw) * cp * dist, target.y + Math.sin(pitch) * dist, target.z + Math.cos(yaw) * cp * dist);
+  cam.aspect = aspect;
+  cam.near = Math.max(0.01, dist * 0.02);
+  cam.far = 3000;
+  cam.lookAt(target);
+  cam.updateProjectionMatrix();
+  cam.updateMatrixWorld(true);
+}
