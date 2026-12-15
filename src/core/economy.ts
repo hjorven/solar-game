@@ -34,7 +34,7 @@ export function costK(base: number, n: number, k: number): number {
 /** largest k affordable with `have` for one cost kind */
 export function maxK(base: number, n: number, have: number): number {
   if (base <= 0) return Infinity;
-  if (have <= 0) return 0;
+  if (!Number.isFinite(have) || have <= 0) return 0;
   let k = Math.floor(Math.log(1 + (have * (GROW - 1)) / (base * GROW ** n)) / Math.log(GROW));
   k = Math.max(0, k);
   // guard against rounding
@@ -160,7 +160,7 @@ function notePurchase(s: GameState, auto: boolean): void {
 
 /** buy k of a building. Returns number bought. */
 export function buyBuilding(s: GameState, id: BuildingId, k: number, auto = false): number {
-  if (!buildingVisible(s, id) || k <= 0) return 0;
+  if (!buildingVisible(s, id) || !Number.isInteger(k) || k <= 0) return 0;
   const n0 = count(s, id);
   const c = buildingCost(s, id, k);
   if (c.E > s.E || c.M > s.M) return 0;

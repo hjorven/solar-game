@@ -43,10 +43,27 @@ function autoAllows(s: GameState, kind: "gen" | "mass" | "foundry" | "calib" | "
   return on(4);
 }
 
+/** Prerequisites bought by the queue / lock even without automation (01 §7.5, K1/M3 of the core review):
+ *  - queued Mercury project: Thin Film first
+ *  - star 3 / belt rule: Graphene Foil as soon as ring 8 is reached */
+export function prerequisite(s: GameState): string | null {
+  if (s.phase === 4 && s.queued === "mercury" && !has(s, "thinFilm")) return "thinFilm";
+  if (s.phase >= 5 && grapheneNeeded(s)) return "graphene";
+  return null;
+}
+
+/** belt rule: ring 8 locked and reached */
+export function grapheneNeeded(s: GameState): boolean {
+  if (!s.star.rules.includes("belt") || has(s, "graphene")) return false;
+  return s.swarms.some((w) => w.rings.length > 0 && w.A >= w.rings[7] * (1 - 1e-5));
+}
+
 export function chooseBuy(s: GameState, mode: Mode): Choice | null {
   if (s.done) return null;
   const player = mode === "player";
   const P = powerGen(s) + powerSwarm(s);
+  const pre = prerequisite(s);
+  if (pre && s.E >= upgradeCost(s, UPGRADE[pre])) return { kind: "upgrade", id: pre };
 
   if (s.phase >= 5) {
     // phase-5 upgrades in order, only the next one
@@ -81,6 +98,9 @@ export function chooseBuy(s: GameState, mode: Mode): Choice | null {
   const T0 = T(s.E, s.M, P, pm);
   const cp = currentProject(s);
   if (cp && canBuyProject(s, cp) && (player || s.queued === cp)) return { kind: "project", id: cp };
+  // automation with a queued project: nothing else (like the reference script; 01 §7.5).
+  // Buying buildings that "pay back before the project" slowed casual players down in every variant tried.
+  if (!player && s.queued) return null;
 
   const horizon = Math.min(T0, 1800);
   const flux = s.star.flux;
@@ -134,11 +154,8 @@ export function chooseBuy(s: GameState, mode: Mode): Choice | null {
   cands.sort((a, b) => a.Tn - b.Tn);
   for (const c of cands) {
     if (!player) {
-      // automation: with a queued project only what shortens the time to it, otherwise cheap things (<= 10 % of the store)
-      if (s.queued) {
-        if (c.Tn >= T0 * 0.999) continue;
-        if (c.cE > 0.02 * s.E) continue;
-      } else if (c.cE > 0.1 * s.E) continue;
+      // automation without a queued project: cheap things only (<= 10 % of the store)
+      if (c.cE > 0.1 * s.E) continue;
       return c.c;
     }
     if (c.up === "auto" || c.up === "rho") {
@@ -168,7 +185,7 @@ export function runShop(s: GameState, mode: Mode, max = 200): number {
 
 /** whether the automation could do anything at all (skip work otherwise) */
 export function automationActive(s: GameState): boolean {
-  return s.auto > 0 || s.queued !== null;
+  return s.auto > 0 || s.queued !== null || grapheneNeeded(s);
 }
 
 export { factoryRate };

@@ -28,20 +28,73 @@ export function serialize(s: GameState, now = Date.now()): string {
   return `{"version":${SAVE_VERSION},"savedAt":${now},"seed":${s.seed},"sum":"${checksum(stateJson)}","state":${stateJson}}`;
 }
 
-/** migrations from version v to v+1 */
-const MIGRATIONS: Record<number, (st: Record<string, unknown>) => Record<string, unknown>> = {};
+export type Migration = (st: Record<string, unknown>) => Record<string, unknown>;
 
-export function migrate(file: { version: number; state: Record<string, unknown> }): Record<string, unknown> {
+/** migrations from version v to v+1 */
+export const MIGRATIONS: Record<number, Migration> = {};
+
+export class SaveError extends Error {}
+
+/** Run migrations from file.version up to `target` (default: current version). */
+export function migrate(
+  file: { version: number; state: Record<string, unknown> },
+  target = SAVE_VERSION,
+  table: Record<number, Migration> = MIGRATIONS,
+): Record<string, unknown> {
   let st = file.state;
-  for (let v = file.version; v < SAVE_VERSION; v++) {
-    const f = MIGRATIONS[v];
-    if (!f) throw new Error("no migration from v" + v);
-    st = f(st);
+  for (let v = file.version; v < target; v++) {
+    const f = table[v];
+    if (!f) throw new SaveError("no migration from v" + v);
+    try {
+      st = f(st);
+    } catch (e) {
+      throw new SaveError("migration v" + v + " failed: " + String(e));
+    }
   }
   return st;
 }
 
-export class SaveError extends Error {}
+const NONNEG = ["t", "E", "M", "F", "nF", "kal", "mined", "rho", "eta", "rk", "auto", "dial", "dial2", "emul", "mmul", "fmul"];
+
+/** Structural check after loading: required fields present, every number finite, resources >= 0.
+ *  Tiny negative rounding residue (> -1) is clamped to 0. Throws SaveError otherwise. */
+export function validateState(st: Record<string, unknown>): void {
+  const bad = (why: string): never => {
+    throw new SaveError("invalid save: " + why);
+  };
+  const walk = (v: unknown, path: string): void => {
+    if (typeof v === "number") {
+      if (!Number.isFinite(v)) bad(path + " is not finite");
+    } else if (v === null) {
+      // null only where JSON turned NaN/Infinity into null inside numbers -> not allowed for known numeric keys
+    } else if (Array.isArray(v)) v.forEach((x, i) => walk(x, path + "[" + i + "]"));
+    else if (typeof v === "object") for (const [k, x] of Object.entries(v as object)) walk(x, path + "." + k);
+  };
+  walk(st, "state");
+  for (const k of NONNEG) {
+    const v = st[k];
+    if (typeof v !== "number") bad(k + " missing");
+    if ((v as number) < 0) {
+      if ((v as number) > -1) st[k] = 0;
+      else bad(k + " negative");
+    }
+  }
+  for (const k of ["gen", "mass", "star", "meta", "flare", "run", "m", "rng"]) if (!st[k] || typeof st[k] !== "object") bad(k + " missing");
+  if (typeof st.phase !== "number" || st.phase < 1 || st.phase > 5 || !Number.isInteger(st.phase)) bad("phase");
+  if (!Array.isArray(st.swarms) || st.swarms.length < 1) bad("swarms");
+  for (const w of st.swarms as Record<string, unknown>[]) {
+    if (!w || typeof w.A !== "number" || typeof w.target !== "number" || !(w.target > 0)) bad("swarm");
+    if ((w.A as number) < 0) bad("swarm area negative");
+    if (!Array.isArray(w.rings) || !Array.isArray(w.tilts) || !Array.isArray(w.ringTimes)) bad("swarm rings");
+  }
+  for (const k of ["owned", "marks", "hints", "phaseTimes"]) if (!Array.isArray(st[k])) bad(k + " missing");
+  for (const grp of ["gen", "mass"]) {
+    for (const [k, v] of Object.entries(st[grp] as object)) if (typeof v !== "number" || v < 0) bad(grp + "." + k);
+  }
+  const meta = st.meta as Record<string, unknown>;
+  if (typeof meta.seeds !== "number" || meta.seeds < 0 || !Array.isArray(meta.cards) || !Array.isArray(meta.achievements))
+    bad("meta");
+}
 
 /** Parse a save. Throws SaveError on broken JSON or wrong checksum. Returns state and savedAt. */
 export function deserialize(text: string): { state: GameState; savedAt: number } {
@@ -54,7 +107,9 @@ export function deserialize(text: string): { state: GameState; savedAt: number }
   if (!file || typeof file !== "object" || !file.state || typeof file.version !== "number") throw new SaveError("not a save");
   if (file.version > SAVE_VERSION) throw new SaveError("save from a newer version");
   if (checksum(JSON.stringify(file.state)) !== file.sum) throw new SaveError("checksum mismatch");
-  const st = migrate(file as unknown as { version: number; state: Record<string, unknown> }) as unknown as GameState;
+  const raw = migrate(file as unknown as { version: number; state: Record<string, unknown> });
+  validateState(raw);
+  const st = raw as unknown as GameState;
   st.events = [];
   return { state: st, savedAt: file.savedAt };
 }
@@ -103,7 +158,17 @@ export async function importText(text: string): Promise<{ state: GameState; save
   }
   if (tag === "SS1:") {
     if (typeof DecompressionStream === "undefined") throw new SaveError("gzip not supported here");
-    bytes = await pipe(bytes, new DecompressionStream("gzip") as unknown as TransformStream<Uint8Array, Uint8Array>);
+    try {
+      bytes = await pipe(bytes, new DecompressionStream("gzip") as unknown as TransformStream<Uint8Array, Uint8Array>);
+    } catch {
+      throw new SaveError("broken gzip");
+    }
   } else if (tag !== "SS0:") throw new SaveError("unknown format");
-  return deserialize(new TextDecoder().decode(bytes));
+  let json: string;
+  try {
+    json = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    throw new SaveError("broken text");
+  }
+  return deserialize(json);
 }

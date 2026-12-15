@@ -14,6 +14,7 @@ import { applyUpgrade, factoryRate, hint } from "./economy.ts";
 import { UPGRADE } from "./balance.ts";
 import { pushEvent } from "./events.ts";
 import { completeStar } from "./prestige.ts";
+import { checkAchievements } from "./achievements.ts";
 import { rngRange } from "./rng.ts";
 import { bonusOf, has, type GameState, type SwarmState } from "./state.ts";
 import type { Phase } from "../render/types.ts";
@@ -144,7 +145,8 @@ export function stepFactories(s: GameState, dt: number, P: number, mult: number,
     }
     let a = out * (1 - f) * sh[i] * (i === 0 ? ringBoost : 1);
     if (s.finalAct && sw.actRest > 0) a = Math.min(a, (sw.actRest / FINAL_ACT_S) * dt); // minimum act length 5 min
-    a = Math.min(a, Math.max(0, sw.target - sw.A));
+    // cap BEFORE mining: sails above a ceiling (ring-8 lock, wait at ring 11) are never built, no material is used
+    a = Math.min(a, Math.max(0, areaCeiling(s, sw, offline) - sw.A));
     sails.push(a);
   }
   let sailSum = sails.reduce((x, y) => x + y, 0);
@@ -181,6 +183,24 @@ export function stepFactories(s: GameState, dt: number, P: number, mult: number,
   }
 }
 
+/** star 3 / endless belt: ring 8 closes only with graphene foil */
+export function ringLocked8(s: GameState, w: SwarmState): boolean {
+  return s.star.rules.includes("belt") && !has(s, "graphene") && w.rings.length > 0;
+}
+
+/** Highest area a swarm may reach in this step (target, or just below ring 8 / at ring 11 while waiting). */
+export function areaCeiling(s: GameState, w: SwarmState, offline: boolean): number {
+  let c = w.target;
+  if (!w.rings.length) return c;
+  if (ringLocked8(s, w)) c = Math.min(c, w.rings[7] * (1 - 1e-6));
+  if (!s.finalAct) {
+    // waiting at ring 11: offline / no input, or (binary) the other swarm is not at ring 11 yet
+    const others = s.swarms.every((x) => x === w || x.A >= x.rings[10] * (1 - 1e-9));
+    if (idle(s, offline) || !others) c = Math.min(c, Math.max(w.A, w.rings[10] * 1.0001));
+  }
+  return c;
+}
+
 /** Ring bookkeeping, final act start, completion. Call after stepFactories. */
 export function stepRings(s: GameState, offline: boolean): void {
   if (s.phase < 5 || s.done) return;
@@ -188,8 +208,8 @@ export function stepRings(s: GameState, offline: boolean): void {
   for (let i = 0; i < s.swarms.length; i++) {
     const w = s.swarms[i];
     if (!w.rings.length) continue;
-    // star 3: ring 8 closes only with graphene foil
-    if (s.star.rules.includes("belt") && !has(s, "graphene") && w.A >= w.rings[7]) w.A = w.rings[7] * (1 - 1e-6);
+    // star 3: ring 8 closes only with graphene foil (safety net; sails are capped before mining)
+    if (ringLocked8(s, w) && w.A >= w.rings[7]) w.A = w.rings[7] * (1 - 1e-6);
     // waiting at ring 11 (offline or no input): never beyond ring 11
     if (hold && w.A > w.rings[10] * 1.0001) w.A = w.rings[10] * 1.0001;
     // a swarm running ahead waits at ring 11 until the act begins
@@ -220,6 +240,7 @@ export function stepRings(s: GameState, offline: boolean): void {
     const ok = s.swarms.every((w, i) => w.done || s.F * fr * sh[i] * FINAL_ACT_S >= w.target - w.A);
     if (ok) {
       s.finalAct = true;
+      s.dial = 0; // the dial visibly drops to 0 % and stays locked
       for (const w of s.swarms) w.actRest = Math.max(1e-30, w.target - w.A);
       pushEvent(s.events, { type: "finalActBegan" });
     }
@@ -227,6 +248,7 @@ export function stepRings(s: GameState, offline: boolean): void {
   if (s.finalAct && s.swarms.every((w) => w.done)) {
     s.done = true;
     completeStar(s);
+    checkAchievements(s); // end-of-star achievements (tick returns early once done)
   }
 }
 

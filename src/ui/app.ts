@@ -326,7 +326,7 @@ export function createUI(ctx: Ctx, root: HTMLElement, hooks: { openMenu: () => v
       tag = g.queued;
       if (g.needs) {
         detail = t("goal.needs", { x: t("u." + g.needs) });
-        p = Math.min(1, s.E / (g.costE + 3e10));
+        p = Math.min(1, s.E / (g.costE + (UPGRADE[g.needs]?.costE ?? 0)));
       } else {
         const parts: string[] = [];
         if (g.costM > 0) parts.push(t("goal.of", { have: mass(Math.min(s.M, g.costM)), need: mass(g.costM) }));
@@ -340,7 +340,8 @@ export function createUI(ctx: Ctx, root: HTMLElement, hooks: { openMenu: () => v
       else if (g.settling) title = t("goal.ringSettling", { n: g.ring });
       else if (g.seconds === null) title = t("goal.ringUnknown", { n: g.ring });
       else title = t("goal.ring", { n: g.ring, t: dur(g.seconds) });
-      if (s.swarms.every((w) => w.closed >= 11) && !s.finalAct) detail = t("hint.ring11");
+      if (g.needs) detail = `${t("goal.needs", { x: t("u." + g.needs.id) })} · ${waitText(g.needs.seconds)}`;
+      else if (s.swarms.every((w) => w.closed >= 11) && !s.finalAct) detail = t("hint.ring11");
       else detail = `${t("hud.ringOf", { n: Math.min(12, s.swarms[0].closed + 1) })} · ${t("hud.coverage")} ${coverageStr(totalCoverage(s))}`;
       p = g.fill;
     } else if (g.kind === "finalAct") {

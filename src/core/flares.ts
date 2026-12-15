@@ -24,23 +24,32 @@ export function flareVisible(s: GameState): boolean {
   return s.t < s.flare.visibleUntil;
 }
 
+/** card "Flare Catcher": caught automatically with half the effect */
+function autoCatch(s: GameState): void {
+  const f = s.flare;
+  f.visibleUntil = 0;
+  f.mult = 1 + (flareMult(s) - 1) / 2;
+  f.boostUntil = s.t + FLARE_BOOST_S;
+  s.run.flares++;
+  s.meta.totals.flares++;
+  pushEvent(s.events, { type: "flareCaught", auto: true });
+}
+
 export function stepFlares(s: GameState, offline: boolean): void {
   const f = s.flare;
-  if (f.visibleUntil > 0 && s.t >= f.visibleUntil) {
-    f.visibleUntil = 0;
-    pushEvent(s.events, { type: "flareMissed" });
+  const catcher = s.meta.cards.includes("flareCatcher");
+  if (f.visibleUntil > 0 && (s.t >= f.visibleUntil || offline)) {
+    // not caught by hand within 12 s (or the player left): the card catches it at half strength
+    if (catcher) autoCatch(s);
+    else {
+      f.visibleUntil = 0;
+      pushEvent(s.events, { type: "flareMissed" });
+    }
   }
   if (s.t < f.next || s.done) return;
   f.next = s.t + period(s);
-  const catcher = s.meta.cards.includes("flareCatcher");
-  if (offline && !catcher) return; // no flares offline
-  if (catcher) {
-    // caught automatically with half the effect
-    f.mult = 1 + (flareMult(s) - 1) / 2;
-    f.boostUntil = s.t + FLARE_BOOST_S;
-    s.run.flares++;
-    s.meta.totals.flares++;
-    pushEvent(s.events, { type: "flareCaught", auto: true });
+  if (offline) {
+    if (catcher) autoCatch(s); // offline only with the card
     return;
   }
   f.visibleUntil = s.t + FLARE_VISIBLE;

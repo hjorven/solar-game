@@ -53,7 +53,7 @@ export function prestige(s: GameState, card?: CardId, seed?: number): GameState 
   }
   if (card && !meta.cards.includes(card) && cardPointsFree(meta) > 0) meta.cards.push(card);
   const nextStar = s.starN === 0 || s.starN >= 7 ? 0 : s.starN + 1;
-  const ns = newGame({ seed: seed ?? (s.seed * 1103515245 + 12345) % 2 ** 31, star: nextStar, meta, flareMode: s.flare.mode });
+  const ns = newGame({ seed: seed ?? (Math.imul(s.seed | 0, 1103515245) + 12345) >>> 1, star: nextStar, meta, flareMode: s.flare.mode });
   ns.autoOn = [...s.autoOn];
   ns.autoQueue = s.autoQueue;
   pushEvent(ns.events, { type: "prestige", star: nextStar });

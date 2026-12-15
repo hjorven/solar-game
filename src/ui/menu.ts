@@ -172,12 +172,13 @@ export function openWelcome(ctx: Ctx, job: OfflineJob, awayS: number, onDone: ()
     prog.style.width = "100%";
     status.hidden = true;
     const sm = job.summary();
-    lines.push(t("welcome.away", { t: dur(awayS) }) + (sm.seconds < awayS - 1 ? " " + t("welcome.capped", { t: dur(sm.seconds) }) : ""));
+    lines.push(t("welcome.away", { t: dur(awayS) }) + (sm.capped ? " " + t("welcome.capped", { t: dur(sm.seconds) }) : ""));
     lines.push(t("welcome.energy", { v: energy(Math.max(0, sm.dE)) }));
     if (sm.dM > 0) lines.push(t("welcome.mass", { v: mass(sm.dM) }));
     if (sm.dArea > 0) lines.push(t("welcome.sails", { v: area(sm.dArea) }));
     const bought = [...sm.projects.map((p) => t("p." + p)), ...sm.upgrades.map((u) => t("u." + u))];
     if (bought.length) lines.push(t("welcome.projects", { list: bought.slice(0, 6).join(", ") + (bought.length > 6 ? " …" : "") }));
+    if (sm.purchases > 0) lines.push(t("welcome.buildings", { n: sm.purchases }));
     if (sm.rings > 0) lines.push(t("welcome.rings", { n: sm.rings }));
     if (sm.throttled) lines.push(t("welcome.throttled"));
     if (sm.heldAt11) lines.push(t("welcome.held"));

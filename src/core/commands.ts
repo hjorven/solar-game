@@ -13,8 +13,8 @@ export function buy(s: GameState, id: string, qty: Qty = 1): number {
   noteInput(s);
   if (id in BUILDING) {
     const b = id as BuildingId;
-    const k = qty === "max" ? maxAffordable(s, b) : qty;
-    return k > 0 ? buyBuilding(s, b, k, false) : 0;
+    const k = qty === "max" ? maxAffordable(s, b) : Number.isFinite(qty) ? Math.floor(qty) : 0;
+    return k >= 1 ? buyBuilding(s, b, k, false) : 0;
   }
   if (UPGRADE[id]) return buyUpgrade(s, id, false) ? 1 : 0;
   if (PROJECTS.some((p) => p.id === id)) return buyProject(s, id as ProjectId, false) ? 1 : 0;
@@ -24,7 +24,7 @@ export function buy(s: GameState, id: string, qty: Qty = 1): number {
 /** Replication dial 0..0.95 in 5 % steps. Locked in the final act. */
 export function setDial(s: GameState, v: number): boolean {
   noteInput(s);
-  if (s.finalAct || s.done) return false;
+  if (s.finalAct || s.done || !Number.isFinite(v)) return false;
   const nv = Math.max(0, Math.min(0.95, Math.round(v * 20) / 20));
   if (nv !== s.dial) {
     s.dial = nv;
@@ -36,7 +36,7 @@ export function setDial(s: GameState, v: number): boolean {
 /** Binary star: share of factories at the companion 0..1 in 5 % steps. */
 export function setCompanionDial(s: GameState, v: number): boolean {
   noteInput(s);
-  if (s.finalAct || s.done || s.swarms.length < 2) return false;
+  if (s.finalAct || s.done || s.swarms.length < 2 || !Number.isFinite(v)) return false;
   s.dial2 = Math.max(0, Math.min(1, Math.round(v * 20) / 20));
   s.dialChangedAt = s.t;
   return true;
@@ -81,7 +81,7 @@ export function prestige(s: GameState, card?: CardId): GameState | null {
 /** Change a ring's tilt (purely visual). */
 export function arrangeRing(s: GameState, ring: number, tilt: number, swarm = 0): void {
   const w = s.swarms[swarm];
-  if (!w || ring < 0 || ring >= w.tilts.length) return;
+  if (!w || !Number.isInteger(ring) || ring < 0 || ring >= w.tilts.length || !Number.isFinite(tilt)) return;
   w.tilts[ring] = Math.max(-1.2, Math.min(1.2, tilt));
 }
 

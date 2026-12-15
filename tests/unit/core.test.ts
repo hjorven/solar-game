@@ -34,6 +34,7 @@ import {
   checksum,
   type GameState,
 } from "../../src/core/index.ts";
+import { SaveError, migrate } from "../../src/core/save.ts";
 import { milestoneMult } from "../../src/core/balance.ts";
 import { enterPhase } from "../../src/core/swarm.ts";
 import { endlessStar, starTarget } from "../../src/core/stars.ts";
@@ -97,6 +98,21 @@ describe("economy", () => {
     buy(s, "cell", 24);
     const ms = s.events.filter((e) => e.type === "milestone").map((e) => (e as { n: number }).n);
     expect(ms).toEqual([10, 25]);
+  });
+  it("dial ignores NaN / Infinity, rounds to 5 % steps; fractional quantities are floored", () => {
+    const s = phase5();
+    expect(setDial(s, NaN)).toBe(false);
+    expect(setDial(s, Infinity)).toBe(false);
+    expect(s.dial).toBe(0.5);
+    setDial(s, 0.67);
+    expect(s.dial).toBe(0.65);
+    const t = fresh();
+    t.E = 1e6;
+    expect(buy(t, "cell", 2.7)).toBe(2);
+    expect(buy(t, "cell", 0.5)).toBe(0);
+    expect(buy(t, "cell", NaN)).toBe(0);
+    expect(maxK(10, 0, Infinity)).toBe(0);
+    expect(maxK(10, 0, NaN)).toBe(0);
   });
   it("buying ×10 without enough energy buys nothing", () => {
     const s = fresh();
@@ -175,7 +191,7 @@ describe("swarm", () => {
     expect(w.closed).toBe(11);
     expect(s.finalAct).toBe(true);
     expect(setDial(s, 0.9)).toBe(false);
-    expect(s.dial).not.toBe(0.9);
+    expect(s.dial).toBe(0); // dial visibly at 0 % in the final act
     const t0 = s.t;
     while (!s.done && s.t < t0 + 3600) {
       noteInput(s);
@@ -208,6 +224,38 @@ describe("swarm", () => {
     w.A = w.rings[7] * 1.01;
     tick(s, 0.1);
     expect(w.closed).toBe(8);
+  });
+  it("star 3: waiting at the ring-8 lock uses no material; 24 h away, then the run still ends", () => {
+    const s = fresh({ star: 3, meta: { ...emptyMeta(), starsDone: 2, seeds: 24 } });
+    s.owned.push("station", "moon", "belt", "thinFilm", "mercury");
+    s.rho = 0.004;
+    s.phase = 4;
+    s.F = 1e6;
+    s.nF = 10;
+    s.swarms[0].A = 1e5;
+    s.E = 1e12;
+    s.M = 1e7;
+    enterPhase(s, 5);
+    s.dial = 0.65;
+    s.autoOn[3] = false; // automation 4 off: graphene is still bought by the lock rule
+    s.swarms[0].A = s.swarms[0].rings[7] * 0.999;
+    s.E = 0;
+    const mined0 = s.mined;
+    startOffline(s, 600).runAll();
+    // area held below ring 8; material use only for replication, tiny
+    expect(s.swarms[0].A).toBeLessThan(s.swarms[0].rings[7]);
+    expect((s.mined - mined0) / s.star.src).toBeLessThan(0.01);
+    s.meta.cards.push("longAbsence");
+    startOffline(s, 24 * 3600).runAll();
+    expect(s.mined / s.star.src).toBeLessThan(0.5);
+    // back online: the run ends
+    let n = 0;
+    while (!s.done && n < 20 * 3600) {
+      noteInput(s);
+      tick(s, 1);
+      n++;
+    }
+    expect(s.done).toBe(true);
   });
   it("star 5: 2,275 W/m² and 100× area", () => {
     const s = fresh({ star: 5 });
@@ -361,21 +409,86 @@ describe("offline", () => {
     startOffline(b, 7200).runAll();
     expect(serialize(a, 0)).toBe(serialize(b, 0));
   });
-  it("10-s automation within 1 % of 1-s automation", () => {
+  it("10-s automation within 1 % of 1-s automation (whole casual star-1 run, in time)", () => {
+    const a = play({ star: 1, profile: "casual", dial: 0.7, autoEvery: 1 });
+    const b = play({ star: 1, profile: "casual", dial: 0.7, autoEvery: 10 });
+    expect(a.done && b.done).toBe(true);
+    expect(Math.abs(b.t / a.t - 1)).toBeLessThan(0.01);
+  });
+  it("online (0.1 s) vs offline (1 s, 10-s automation): time to ring 9 within 1 %", () => {
     const mk = () => {
-      const s = fresh();
-      s.auto = 2;
-      s.owned.push("drone", "stationControl");
+      const s = phase5();
+      s.auto = 4;
+      s.dial = 0.65;
       return s;
     };
-    const a = mk();
-    startOffline(a, 4 * 3600).runAll();
-    const b = mk();
-    for (let i = 0; i < 4 * 3600; i++) tick(b, 1, { offline: true, automation: true });
-    expect(a.phase).toBe(b.phase);
-    const pa = powerGen(a);
-    const pb = powerGen(b);
-    expect(Math.abs(pa / pb - 1)).toBeLessThan(0.01 + 0.02); // small tolerance for purchase granularity
+    const ring9 = (s: GameState, dt: number, offline: boolean) => {
+      let n = 0;
+      while (s.swarms[0].closed < 9 && s.t < 6 * 3600) {
+        tick(s, dt, { offline, automation: !offline || n % 10 === 0 });
+        n++;
+        s.events.length = 0;
+      }
+      return s.swarms[0].ringTimes[8];
+    };
+    const on = ring9(mk(), 0.1, false);
+    const off = ring9(mk(), 1, true);
+    expect(on).toBeGreaterThan(0);
+    expect(Math.abs(off / on - 1)).toBeLessThan(0.01);
+  });
+  it("summary from state differences, not from the (bounded) event queue", () => {
+    const s = phase5();
+    s.auto = 4;
+    s.dial = 0.65;
+    const owned0 = s.owned.length;
+    const job = startOffline(s, 8 * 3600);
+    job.runAll();
+    const sm = job.summary();
+    expect(sm.upgrades.length).toBe(s.owned.length - owned0);
+    expect(sm.upgrades.length).toBeGreaterThan(2);
+    expect(s.events.length).toBeLessThan(200); // compacted, not buffered
+    expect(sm.heldAt11).toBe(true);
+    expect(sm.capped).toBe(false);
+    expect(startOffline(fresh(), 9 * 3600).summary().capped).toBe(true);
+  });
+  it("fractions of a second are not lost", () => {
+    const a = fresh();
+    a.E = 100;
+    startOffline(a, 10.5).runAll();
+    expect(a.t).toBeCloseTo(10.5, 6);
+  });
+  it("queued Mercury project buys Thin Film first, also offline without automation", () => {
+    const s = fresh();
+    s.owned.push("station", "moon", "belt");
+    s.phase = 4;
+    s.queued = "mercury";
+    s.E = 1e11;
+    s.M = 1e6;
+    startOffline(s, 5).runAll();
+    expect(s.owned.includes("thinFilm")).toBe(true);
+    expect(s.phase).toBe(5);
+  });
+  it("automation with a queued project buys nothing else (reference logic)", () => {
+    const s = fresh();
+    s.auto = 2;
+    s.owned.push("drone", "stationControl");
+    s.E = 1e5;
+    const gen0 = JSON.stringify(s.gen);
+    tick(s, 1, { offline: true, automation: true });
+    expect(JSON.stringify(s.gen)).toBe(gen0);
+    s.queued = null;
+    tick(s, 1, { offline: true, automation: true });
+    expect(JSON.stringify(s.gen)).not.toBe(gen0);
+  });
+  it("flare catcher: by hand ×7 online, automatic ×4 after 12 s or offline", () => {
+    const s = fresh({ meta: { ...emptyMeta(), cards: ["flareCatcher"] } });
+    while (s.t < 121) tick(s, 0.1);
+    expect(catchFlare(s)).toBe(true);
+    expect(s.flare.mult).toBe(7);
+    const u = fresh({ meta: { ...emptyMeta(), cards: ["flareCatcher"] } });
+    while (u.t < 133) tick(u, 0.1);
+    expect(u.flare.mult).toBe(4);
+    expect(u.flare.boostUntil).toBeGreaterThan(u.t);
   });
   it("8 h offline in phase 5 under 1 s (benchmark)", () => {
     const s = phase5();
@@ -409,7 +522,7 @@ describe("prestige", () => {
     expect(n.meta.seeds).toBe(seeds);
     expect(n.auto).toBe(2);
     expect(n.meta.cards).toEqual(["quickStart"]);
-    expect(n.phase).toBe(3);
+    expect(n.phase).toBe(2); // quick start: station finished
     expect(prestige(fresh())).toBeNull();
   });
   it("after star 7 comes endless mode without seeds", () => {
@@ -442,6 +555,31 @@ describe("save", () => {
     const txt = serialize(s).replace('"E":0', '"E":5');
     expect(() => deserialize(txt)).toThrow();
     expect(checksum("abc")).toBe(checksum("abc"));
+  });
+  it("structure check: NaN, negative or missing fields throw SaveError", () => {
+    const s = fresh();
+    s.E = NaN;
+    expect(() => deserialize(serialize(s))).toThrow(SaveError);
+    const t = fresh();
+    t.M = -5;
+    expect(() => deserialize(serialize(t))).toThrow(SaveError);
+    const u = fresh() as unknown as Record<string, unknown>;
+    delete u.swarms;
+    expect(() => deserialize(serialize(u as unknown as GameState))).toThrow(SaveError);
+    const v = fresh();
+    v.E = -1e-9; // rounding residue is clamped
+    expect(deserialize(serialize(v)).state.E).toBe(0);
+  });
+  it("probe migration v1 -> v2 runs, a missing one throws SaveError", () => {
+    const st = { a: 1 } as Record<string, unknown>;
+    const out = migrate({ version: 1, state: st }, 2, { 1: (x) => ({ ...x, b: 2 }) });
+    expect(out).toEqual({ a: 1, b: 2 });
+    expect(() => migrate({ version: 1, state: st }, 2, {})).toThrow(SaveError);
+  });
+  it("broken import text throws SaveError", async () => {
+    await expect(importText("SS1:AAAA")).rejects.toThrow(SaveError);
+    await expect(importText("SS0:%%%")).rejects.toThrow(SaveError);
+    await expect(importText("XX9:abc")).rejects.toThrow(SaveError);
   });
   it("export and import as text", async () => {
     const s = fresh();

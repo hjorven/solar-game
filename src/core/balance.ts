@@ -27,6 +27,11 @@ export const FLARE_MIN = 240;
 export const FLARE_MAX = 360;
 export const OFFLINE_MAX = 8 * 3600;
 export const OFFLINE_MAX_CARD = 24 * 3600;
+/** dial at the start of a run (not the best value on purpose; the player sets it). Affects the
+ *  "daily" profile: phase 5 starts offline with this value. */
+export const DIAL_START = 0.5;
+/** binary star: share of factories at the companion at the start */
+export const DIAL2_START = 0.25;
 
 export type GenId = "cell" | "wing" | "smallsat" | "module" | "mirror" | "plant";
 export type MassId = "rover" | "driver" | "tug" | "miner";
@@ -135,7 +140,7 @@ export const POWER_MARKS: { id: string; w: number }[] = [
 export const FACTORY_MILESTONES = [100, 1e3, 1e4, 1e5, 1e6];
 
 /** Reference times (min, incl. absence) for the speed bonus, per star 1..7 */
-export const REF_MIN = [190, 95, 85, 75, 85, 90, 100];
+export const REF_MIN = [202, 105, 97, 77, 98, 96, 80]; // Kernkorrektur: active ≈ +2, casual 0 (bau/kernkorrektur.md)
 export const SEEDS_BASE = 10;
 export const SEEDS_SPEED_MAX = 5;
 export const SEED_BONUS = 0.1;

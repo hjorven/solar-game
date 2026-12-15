@@ -1,5 +1,5 @@
 // GameState: one plain, JSON-serialisable object. Everything the game knows lives here.
-import { ETA_START, RHO_START, type GenId, type MassId, type ProjectId } from "./balance.ts";
+import { DIAL2_START, DIAL_START, ETA_START, RHO_START, type GenId, type MassId, type ProjectId } from "./balance.ts";
 import type { GameEvent } from "./events.ts";
 import type { Rng } from "./rng.ts";
 import { endlessStar, starDef, starTarget, type StarDef } from "./stars.ts";
@@ -213,8 +213,8 @@ export function newGame(opt: NewGameOptions = {}): GameState {
     auto: 0,
     autoOn: [true, true, true, true],
     rep: false,
-    dial: 0.5,
-    dial2: 0.25,
+    dial: DIAL_START,
+    dial2: DIAL2_START,
     dialChangedAt: -1e9,
     queued: "station",
     autoQueue: true,
@@ -243,12 +243,12 @@ export function newGame(opt: NewGameOptions = {}): GameState {
   }
   if (meta.cards.includes("lightFoil")) s.rho = 0.004;
   if (meta.cards.includes("quickStart")) {
-    // run starts with the station finished
-    s.phase = 3;
-    s.phaseTimes = [0, 0, 0];
-    s.gen = { cell: 10, wing: 10, smallsat: 10, module: 10, mirror: 10, plant: 0 };
-    s.owned.push("station", "moon");
-    s.queued = "belt";
+    // run starts with the station finished (phase 2, 10 of each phase-1 building)
+    s.phase = 2;
+    s.phaseTimes = [0, 0];
+    s.gen = { cell: 10, wing: 10, smallsat: 10, module: 0, mirror: 0, plant: 0 };
+    s.owned.push("station");
+    s.queued = "moon";
   }
   return s;
 }

@@ -1,5 +1,5 @@
 // The seven stars and the endless mode. Each star changes exactly one rule.
-import { AREA1, FLUX1, MERCURY } from "./balance.ts";
+import { AREA1, FLUX1, MERCURY, REF_MIN } from "./balance.ts";
 import type { Rng } from "./rng.ts";
 import { rngFloat, rngInt } from "./rng.ts";
 
@@ -26,13 +26,13 @@ export interface StarDef {
 }
 
 export const STARS: StarDef[] = [
-  { n: 1, look: 1, L: 1, flux: FLUX1, src: MERCURY, srcName: "mercury", rules: [], refMin: 190 },
-  { n: 2, look: 2, L: 0.04, flux: FLUX1, src: 1e20, srcName: "planet", rules: ["flares"], refMin: 95 },
-  { n: 3, look: 3, L: 0.3, flux: FLUX1, src: 3e19, srcName: "belt", rules: ["belt"], refMin: 85 },
-  { n: 4, look: 4, L: 2.0, flux: FLUX1, src: 6e20, srcName: "planet", rules: ["binary"], parts: [1.5, 0.5], refMin: 75 },
-  { n: 5, look: 5, L: 25, flux: FLUX1 / 4, src: 3e22, srcName: "superEarth", rules: ["white"], refMin: 85 },
-  { n: 6, look: 6, L: 1000, flux: FLUX1, src: 3e23, srcName: "iceGiant", rules: ["decay"], refMin: 90 },
-  { n: 7, look: 7, L: 3000, flux: FLUX1, src: 2e24, srcName: "gasGiants", rules: ["lift"], refMin: 100 },
+  { n: 1, look: 1, L: 1, flux: FLUX1, src: MERCURY, srcName: "mercury", rules: [], refMin: REF_MIN[0] },
+  { n: 2, look: 2, L: 0.04, flux: FLUX1, src: 1e20, srcName: "planet", rules: ["flares"], refMin: REF_MIN[1] },
+  { n: 3, look: 3, L: 0.3, flux: FLUX1, src: 3e19, srcName: "belt", rules: ["belt"], refMin: REF_MIN[2] },
+  { n: 4, look: 4, L: 2.0, flux: FLUX1, src: 6e20, srcName: "planet", rules: ["binary"], parts: [1.5, 0.5], refMin: REF_MIN[3] },
+  { n: 5, look: 5, L: 25, flux: FLUX1 / 4, src: 3e22, srcName: "superEarth", rules: ["white"], refMin: REF_MIN[4] },
+  { n: 6, look: 6, L: 1000, flux: FLUX1, src: 3e23, srcName: "iceGiant", rules: ["decay"], refMin: REF_MIN[5] },
+  { n: 7, look: 7, L: 3000, flux: FLUX1, src: 2e24, srcName: "gasGiants", rules: ["lift"], refMin: REF_MIN[6] },
 ];
 
 export function starDef(n: number): StarDef {

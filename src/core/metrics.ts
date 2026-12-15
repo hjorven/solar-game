@@ -1,6 +1,7 @@
 // Read-only helpers for the UI: time to afford, ring forecast, dial readings, goal.
-import { REP_CAP, type ProjectId } from "./balance.ts";
+import { REP_CAP, UPGRADE, type ProjectId } from "./balance.ts";
 import { currentProject, factoryRate, nextP5Upgrade, projectCost, upgradeCost } from "./economy.ts";
+import { grapheneNeeded } from "./automation.ts";
 import type { GameState } from "./state.ts";
 import { ringFill } from "./swarm.ts";
 
@@ -72,7 +73,15 @@ export function sourceUsed(s: GameState): number {
 
 export type Goal =
   | { kind: "project"; id: ProjectId; costE: number; costM: number; seconds: number; queued: boolean; needs?: string }
-  | { kind: "ring"; ring: number; fill: number; seconds: number | null; settling: boolean }
+  | {
+      kind: "ring";
+      ring: number;
+      fill: number;
+      seconds: number | null;
+      settling: boolean;
+      /** star 3: ring 8 waits for Graphene Foil (bought automatically when affordable) */
+      needs?: { id: "graphene"; cost: number; seconds: number };
+    }
   | { kind: "finalAct"; coverage: number; seconds: number }
   | { kind: "travel" };
 
@@ -85,7 +94,7 @@ export function goal(s: GameState): Goal {
     let cE = c.E;
     let needs: string | undefined;
     if (p === "mercury" && !s.owned.includes("thinFilm")) needs = "thinFilm";
-    if (needs) cE += 3e10;
+    if (needs) cE += UPGRADE.thinFilm.costE;
     return { kind: "project", id: p, costE: c.E, costM: c.M, seconds: timeToAfford(s, cE, c.M), queued: s.queued === p, needs };
   }
   if (s.finalAct) {
@@ -96,6 +105,11 @@ export function goal(s: GameState): Goal {
     return { kind: "finalAct", coverage: cov, seconds: left / rate };
   }
   const f = ringForecast(s, 0);
+  if (grapheneNeeded(s)) {
+    const cost = upgradeCost(s, UPGRADE.graphene);
+    const sec = timeToAfford(s, cost);
+    return { kind: "ring", ring: f.ring, fill: ringFill(s.swarms[0]), seconds: sec, settling: false, needs: { id: "graphene", cost, seconds: sec } };
+  }
   return { kind: "ring", ring: f.ring, fill: ringFill(s.swarms[0]), seconds: f.seconds, settling: f.settling };
 }
 

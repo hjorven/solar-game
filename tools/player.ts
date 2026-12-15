@@ -26,6 +26,10 @@ export interface RunOptions {
   seed?: number;
   /** campaign stars already wrapped (automation 1+2 kept); default star-1 */
   starsDone?: number;
+  /** while away: automation runs every n seconds (game: 10) */
+  autoEvery?: number;
+  /** override the visit interval of casual / daily (s) */
+  visitEvery?: number;
 }
 
 export interface RunResult {
@@ -68,7 +72,7 @@ export function play(o: RunOptions = {}): RunResult {
   const policy = o.policy ?? "fix";
   const dial = o.dial ?? 0.65;
   let actUntil = profile === "active" ? Infinity : profile === "casual" ? 600 : 1200;
-  const visit = profile === "daily" ? 3 * 3600 : 600;
+  const visit = o.visitEvery ?? (profile === "daily" ? 3 * 3600 : 600);
   const buys: number[] = [];
   let actStart: number | null = null;
   let step = 0;
@@ -84,7 +88,7 @@ export function play(o: RunOptions = {}): RunResult {
         for (let i = 0; i < taps; i++) tap(s);
       }
     }
-    tick(s, dt, { offline: !active, automation: active || step % Math.round(10 / dt) === 0 });
+    tick(s, dt, { offline: !active, automation: active || step % Math.max(1, Math.round((o.autoEvery ?? 10) / dt)) === 0 });
     step++;
     if (active) {
       if (flareVisible(s)) catchFlare(s);
