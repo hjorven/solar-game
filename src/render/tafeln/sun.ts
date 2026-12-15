@@ -3,7 +3,10 @@
 import { BufferGeometry, Float32BufferAttribute, Mesh, Object3D, Points, ShaderMaterial, Vector3 } from "three";
 import type { SceneEvent, StarLook } from "../types.ts";
 import { DETAIL, pointsMaterial, shellMaterial, type Globals } from "../shaders/materials.ts";
-import { Board, Body, clamp, dottedOrbit, rng, Star, starField, starStyle, type Disc, type FrameCtx } from "./common.ts";
+import { Board, Body, clamp, dottedOrbit, probePixel, radiusPx, rng, Star, starField, starStyle, toPx, type Disc, type FrameCtx } from "./common.ts";
+import { earthPlaceCut, paintBrackets, paintEarthMarker } from "../paint/boards.ts";
+import { paintEarth } from "../paint/earth.ts";
+import type { Rect } from "../paint/pixbuf.ts";
 import { RingSet } from "./swarm.ts";
 
 interface Layout {
@@ -61,6 +64,8 @@ export class SunBoard extends Board {
     this.minDim = minDim;
     this.pitch = 0.36;
     this.yaw = 0.25;
+    this.ax = 0.5;
+    this.ay = 0.48;
     this.scene.add(starField(g, 400, 5200, 5));
     this.scene.add(this.sys);
     this.sys.add(this.starPivot, this.compPivot);
@@ -249,6 +254,76 @@ export class SunBoard extends Board {
     if (e.type === "factoryMilestone") this.factFlick = t;
   }
 
+  /** Earth: outside the source orbit, inside the frame (plan 2.5: point with light display) */
+  private earthPos(t: number, out = new Vector3()): Vector3 {
+    const r = this.lay.srcOrbit + 0.12;
+    const a = 2.35 + t * 0.004;
+    return out.set(Math.cos(a) * r, 0, -Math.sin(a) * r).applyAxisAngle(new Vector3(1, 0, 0), 0.12);
+  }
+  private earthW = new Vector3();
+
+  override layout(ctx: FrameCtx): void {
+    const v = ctx.view;
+    if (v.star !== this.look) this.setLook(v.star);
+    this.earthPos(ctx.t, this.earthW);
+    const ct = v.creditsT;
+    if (ct != null) {
+      // credits: the camera flies from the star to Earth in about 20 s (plan 4.5.10)
+      const k = clamp(ct / 20, 0, 1);
+      const e = k * k * (3 - 2 * k);
+      this.target.set(0, 0, 0).lerp(this.earthW, e);
+      this.fit = Math.exp(Math.log(this.lay.fit) * (1 - e) + Math.log(0.05) * e);
+      this.ay = 0.48 + 0.02 * e;
+    } else {
+      this.target.set(0, 0, 0);
+      this.fit = this.lay.fit;
+      this.ay = 0.48;
+    }
+  }
+
+  private earthRect: Rect | null = null;
+  override focusPx(ctx: FrameCtx): Rect | null {
+    if (ctx.view.creditsT != null) return this.earthRect;
+    const d = this.star.body.disc();
+    const R = (d.r * this.rings.outer()) / this.star.style.radius;
+    const h = ctx.res.y;
+    return { x: d.x - R, y: h - d.y - R * 0.7, w: 2 * R, h: 1.4 * R };
+  }
+
+  override paint(ctx: FrameCtx): void {
+    const v = ctx.view;
+    const t = ctx.t;
+    this.bg.size(ctx.res.x, ctx.res.y);
+    this.fg.size(ctx.res.x, ctx.res.y);
+    if (this.bg.key !== "probe") {
+      this.bg.buf.clear();
+      probePixel(this.bg);
+      this.bg.key = "probe";
+      this.bg.commit();
+    }
+    const p = toPx(this.earthW, ctx.camera, ctx.res);
+    const ex = p.x, ey = ctx.res.y - p.y;
+    const b = this.fg.buf;
+    b.clear();
+    const credits = v.creditsT != null;
+    const rE = radiusPx(this.earthW, 0.02, ctx.camera, ctx.res);
+    if (credits && rE > 4) {
+      const o = earthPlaceCut(ctx.field);
+      paintEarth(b, ex, ey, rE, { lat0: o.lat0, lon0: o.lon0, sun: [0.86, 0.1, -0.3], lights: 1, cloud: 0, detail: rE > 12 }, { x: 0, y: 0, w: b.w, h: b.h });
+      ctx.stats.earth = { cx: ex, cy: ey, r: rE };
+      this.earthRect = { x: ex - rE, y: ey - rE, w: 2 * rE, h: 2 * rE };
+    } else {
+      this.earthRect = { x: ex - 3, y: ey - 3, w: 6, h: 6 };
+      paintEarthMarker(b, ex, ey, credits ? 1 : (v.earthLights ?? 0.3), v.done && !credits);
+      ctx.stats.earth = { cx: ex + 0.5, cy: ey + 0.5, r: 2.5 };
+    }
+    if ((v.highlight ?? null) === "panel") {
+      const r = this.focusPx(ctx);
+      if (r) paintBrackets(b, r, t, v.reducedMotion);
+    }
+    this.fg.commit();
+  }
+
   update(ctx: FrameCtx): void {
     const v = ctx.view;
     const t = ctx.t;
@@ -269,6 +344,12 @@ export class SunBoard extends Board {
       su.uCenter.value.copy(this.star.body.px);
       su.uRadius.value = (this.star.body.rPx * rs) / this.star.style.radius;
       su.uCov.value = cov;
+      // the last gap points at Earth
+      const sp = this.star.body.px;
+      const ep = toPx(this.earthW, ctx.camera, ctx.res);
+      const dx = ep.x - sp.x, dy = ep.y - sp.y, dl = Math.hypot(dx, dy) || 1;
+      su.uGapDir.value.set(dx / dl, dy / dl);
+      su.uGap.value = v.finalAct ? Math.cos(0.5) : 0;
     }
     this.rings.update(v.swarm, t, v.finalAct || v.done);
 

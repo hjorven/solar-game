@@ -69,23 +69,31 @@ export class Flare {
     this.camera.updateProjectionMatrix();
   }
 
-  /** returns true if the flare should be drawn this frame */
-  update(on: boolean, disc: Disc | null, w: number, h: number, t: number, bigger: boolean, reduced: boolean): boolean {
+  /**
+   * returns true if the flare should be drawn this frame. disc and corner in board px (origin bottom
+   * left); corner = top-right corner of the visible field, used on boards without a star.
+   */
+  update(on: boolean, disc: Disc | null, w: number, h: number, t: number, bigger: boolean, reduced: boolean, corner?: { x: number; y: number; m: number }): boolean {
     if (!on) {
       this.start = -1;
       this.arc = null;
       return false;
     }
     if (this.start < 0) this.start = t;
-    const m = Math.min(w, h);
+    const m = corner?.m ?? Math.min(w, h);
+    const cx0 = corner?.x ?? w, cy0 = corner?.y ?? h;
     let arc: ArcParams;
     const inView = disc && disc.x > -disc.r && disc.x < w + disc.r && disc.y > -disc.r && disc.y < h + disc.r;
     if (disc && inView) {
       const r = Math.max(disc.r, m * 0.05);
-      arc = { cx: disc.x, cy: disc.y, r, a0: 1.05, span: 1.0, h: bigger ? 0.95 : 0.6 };
+      // a star that is mostly outside the field (sun rim on board 1): aim the arc into the field
+      const mostlyOut = disc.x + disc.r * 0.3 > cx0 || disc.y + disc.r * 0.3 > cy0;
+      const span = 1.0;
+      const a0 = mostlyOut ? Math.atan2(h / 2 - disc.y, w / 2 - disc.x) - span / 2 : 1.05;
+      arc = { cx: disc.x, cy: disc.y, r: mostlyOut ? Math.max(r, m * 0.1) : r, a0, span, h: mostlyOut ? 1.3 : bigger ? 0.95 : 0.6 };
     } else {
       const r = m * 0.32;
-      arc = { cx: w + r * 0.35, cy: h + r * 0.35, r, a0: Math.PI + 0.2, span: 1.15, h: bigger ? 0.7 : 0.45 };
+      arc = { cx: cx0 + r * 0.35, cy: cy0 + r * 0.35, r, a0: Math.PI + 0.2, span: 1.15, h: bigger ? 0.7 : 0.45 };
     }
     this.arc = arc;
     const u = this.mat.uniforms;
@@ -96,6 +104,24 @@ export class Flare {
     u.uH.value = arc.h;
     u.uRise.value = reduced ? 1 : Math.min(1, (t - this.start) / 1.2);
     return true;
+  }
+
+  /** bounding box of the arc in board px (origin bottom left), null if no flare */
+  bounds(): { x0: number; y0: number; x1: number; y1: number } | null {
+    const a = this.arc;
+    if (!a) return null;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let i = 0; i <= 24; i++) {
+      const s = i / 24;
+      const ang = a.a0 + s * a.span;
+      const rr = a.r * (1 + Math.sin(s * Math.PI) * a.h);
+      const px = a.cx + Math.cos(ang) * rr, py = a.cy + Math.sin(ang) * rr;
+      x0 = Math.min(x0, px);
+      y0 = Math.min(y0, py);
+      x1 = Math.max(x1, px);
+      y1 = Math.max(y1, py);
+    }
+    return { x0, y0, x1, y1 };
   }
 
   /** distance (board px) from point to the arc, Infinity if no flare */

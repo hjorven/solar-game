@@ -6,24 +6,27 @@
 <title>Not found · Solar Sails</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 <style>
-@font-face { font-family: "Instrument Serif"; src: url(/fonts/instrument-serif-latin-400-normal.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "Big Shoulders Stencil"; src: url(/fonts/big-shoulders-stencil-latin-700-normal.woff2) format("woff2"); font-weight: 700; font-display: swap; }
 @font-face { font-family: "IBM Plex Mono"; src: url(/fonts/ibm-plex-mono-latin-400-normal.woff2) format("woff2"); font-display: swap; }
-html, body { margin: 0; height: 100%; background: #1b180d; color: #f1ebda; }
-body { display: grid; place-items: center; font: 15px/1.5 "IBM Plex Mono", monospace; }
-main { max-width: 34rem; padding: 32px; text-align: center; }
-.plate { border: 1px solid #f2b200; box-shadow: 6px 6px 0 #f2b200; padding: 32px 28px; }
-.sun { width: 120px; height: 120px; margin: 0 auto 20px; border-radius: 50%;
-  background: repeating-conic-gradient(#f2b200 0 25%, transparent 0 50%) 0 0 / 4px 4px; }
-h1 { font: 400 56px/1 "Instrument Serif", serif; margin: 0 0 8px; }
-p { color: #a79f8e; margin: 0 0 24px; letter-spacing: 0.04em; }
-a { display: inline-block; min-height: 48px; line-height: 48px; padding: 0 24px; background: #f2b200; color: #1b180d; text-decoration: none; letter-spacing: 0.08em; text-transform: uppercase; font-size: 13px; }
-a:focus-visible { outline: 2px solid #f1ebda; outline-offset: 3px; }
+html, body { margin: 0; height: 100%; background: #14120e; color: #efe8d6; }
+body { display: grid; place-items: center; font: 15px/1.5 "IBM Plex Mono", ui-monospace, monospace; }
+main { max-width: 34rem; padding: 24px; }
+.plate { border: 2px solid #efe8d6; padding: 28px 24px; }
+.sun { display: block; width: 64px; height: 64px; margin: 0 0 20px; image-rendering: pixelated; }
+.k { color: #a39c8a; font-size: 12px; letter-spacing: 0.12em; margin: 0 0 6px; }
+h1 { font: 700 72px/0.9 "Big Shoulders Stencil", "IBM Plex Mono", monospace; margin: 0 0 12px; letter-spacing: 0.02em; }
+p { color: #a39c8a; margin: 0 0 24px; }
+a { display: inline-block; min-height: 48px; line-height: 48px; padding: 0 24px; background: #efe8d6; color: #14120e; text-decoration: none; letter-spacing: 0.1em; text-transform: uppercase; font-size: 13px; }
+a:focus-visible { outline: 2px solid #f2b200; outline-offset: 3px; }
 </style>
 </head>
 <body>
 <main>
   <div class="plate">
-    <div class="sun" aria-hidden="true"></div>
+    <svg class="sun" viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges">
+      <path fill="#f2b200" d="M6 2h4v1h2v1h1v2h1v4h-1v2h-1v1h-2v1H6v-1H4v-1H3v-2H2V6h1V4h1V3h2z" />
+    </svg>
+    <p class="k">ERROR / SIGNAL LOST</p>
     <h1>404</h1>
     <p>No light reaches this address.</p>
     <a href="/">Back to the star</a>

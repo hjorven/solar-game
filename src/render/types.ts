@@ -105,22 +105,22 @@ export interface SceneView {
   /** flare caught: seconds of boost left (0 = none) */
   boostLeft: number;
 
-  // ---- added in step 0 (plan section 8). Optional until the lead wires them in step 2. ----
+  // ---- added in step 0 (plan section 8), required since step 2. ----
   // Source: StoryOutput.scene (src/story/types.ts, StorySceneHints), merged by main.ts.
   /** phase 1: panel unfolded (false before the first tap) */
-  panelOpen?: boolean;
+  panelOpen: boolean;
   /** lights on Earth's night side 0..1 */
-  earthLights?: number;
+  earthLights: number;
   /** power beam to Earth (from 5 W); solid instead of dashed during a flare boost */
-  beam?: boolean;
+  beam: boolean;
   /** dashed outline of the next project */
-  ghost?: "station" | "moon" | "belt" | "mercury" | null;
+  ghost: "station" | "moon" | "belt" | "mercury" | null;
   /** fill of the outline 0..1 */
-  ghostFill?: number;
+  ghostFill: number;
   /** corner brackets around a target in the scene */
-  highlight?: "panel" | "flare" | "ghost" | null;
+  highlight: "panel" | "flare" | "ghost" | null;
   /** credits after star 7: seconds since start, camera flies back to Earth with all lights; null = no credits */
-  creditsT?: number | null;
+  creditsT: number | null;
 }
 
 export type SceneEvent =
@@ -168,16 +168,16 @@ export interface SceneHandle {
   /** false if WebGL 2 unavailable: UI shows still engraving instead. Kept as mode === "webgl" */
   readonly ok: boolean;
 
-  // ---- added in step 0 (plan section 8). Optional until Team C implements them; the lead makes them required in step 2. ----
+  // ---- added in step 0 (plan section 8), required since step 2. ----
   /** areas covered by DOM. Fixed per layout mode; keepFit keeps the zoom of the field without the sheet and only shifts the image */
-  setSafeArea?(insets: Insets, opts?: { keepFit?: boolean }): void;
+  setSafeArea(insets: Insets, opts?: { keepFit?: boolean }): void;
   /** screen rectangle of the main object of the current board in CSS px, relative to the scene host */
-  focusRect?(): ScreenRect | null;
+  focusRect(): ScreenRect | null;
   /** screen rectangle of the flare hit area (radius 32 CSS px), null if no flare */
-  flareRect?(): ScreenRect | null;
+  flareRect(): ScreenRect | null;
   /** current drawing path */
-  readonly mode?: SceneMode;
-  techInfo?(): SceneTechInfo;
+  readonly mode: SceneMode;
+  techInfo(): SceneTechInfo;
 }
 
 export type CreateScene = (host: HTMLElement, cb: SceneCallbacks) => SceneHandle;

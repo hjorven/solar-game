@@ -1,7 +1,10 @@
 // Render test page: shows the scene with switches; everything is also controllable by URL
 // (?phase=5&star=1&closed=6&fill=0.4&coverage=0&ui=0&t=12 ...) for tools/render-shot.mjs.
+// Plan fields: open=0|1, lights=0..1, beam=1, ghost=station|moon|belt|mercury, ghostFill=0..1,
+// hl=panel|flare|ghost, credits=<s>, inset=t,r,b,l (CSS px), keepfit=<sheet px> (sheet over the
+// bottom, keepFit), sw/sh (host size), gl=0, glfail=shader. The first tap unfolds the panel.
 import { createScene, renderDebug } from "./scene.ts";
-import type { Phase, SceneEvent, SceneView, StarLook, SwarmView } from "./types.ts";
+import type { FallbackReason, Insets, Phase, SceneEvent, SceneMode, SceneView, StarLook, SwarmView } from "./types.ts";
 
 const HUES: Record<number, { h: number; accent: string }> = {
   1: { h: 44, accent: "#f2b200" },
@@ -55,6 +58,13 @@ const state = {
   reduced: bool("reduced"),
   quality: (q.get("quality") ?? "high") as SceneView["quality"],
   used: num("used", 0.09),
+  open: bool("open", true),
+  lights: q.has("lights") ? Number(q.get("lights")) : null as number | null,
+  beam: bool("beam"),
+  ghost: (q.get("ghost") ?? null) as SceneView["ghost"],
+  ghostFill: num("ghostFill", 0.3),
+  hl: (q.get("hl") ?? null) as SceneView["highlight"],
+  credits: q.has("credits") ? Number(q.get("credits")) : null as number | null,
 };
 const counts = {
   cells: num("cells", 34),
@@ -98,6 +108,13 @@ function view(): SceneView {
     done: state.done,
     flareLeft: state.flare ? 9 : 0,
     boostLeft: state.boost ? 10 : 0,
+    panelOpen: state.open,
+    earthLights: state.lights ?? 0.3,
+    beam: state.beam,
+    ghost: state.ghost,
+    ghostFill: state.ghostFill,
+    highlight: state.hl,
+    creditsT: state.credits,
   };
 }
 
@@ -109,16 +126,51 @@ const log = (s: string) => {
   const el = document.getElementById("log");
   if (el) el.textContent = s;
 };
+const w = window as unknown as Record<string, unknown>;
+const taps: number[] = [];
+const modes: [SceneMode, FallbackReason | null][] = [];
+w.__taps = taps;
+w.__flares = 0;
+w.__modes = modes;
 const handle = createScene(host, {
-  onTap: () => log("tap"),
-  onFlareClick: () => log("flare clicked"),
+  onTap: () => {
+    taps.push(performance.now());
+    if (!state.open) state.open = true;
+    log("tap");
+  },
+  onFlareClick: () => {
+    w.__flares = (w.__flares as number) + 1;
+    log("flare clicked");
+  },
   onInput: () => {},
+  onFallback: (r) => log("fallback: " + r),
+  onModeChange: (m, r) => {
+    modes.push([m, r]);
+    log(`mode ${m}${r ? " (" + r + ")" : ""}`);
+  },
 });
+const insetQ = (q.get("inset") ?? "").split(",").map(Number);
+const insets: Insets = { top: insetQ[0] || 0, right: insetQ[1] || 0, bottom: insetQ[2] || 0, left: insetQ[3] || 0 };
+handle.setSafeArea?.(insets);
+if (q.has("keepfit")) handle.setSafeArea?.({ ...insets, bottom: Number(q.get("keepfit")) || 260 }, { keepFit: true });
+w.__insets = insets;
 (window as unknown as Record<string, unknown>).__scene = handle;
 (window as unknown as Record<string, unknown>).__renderDebug = renderDebug;
 (window as unknown as Record<string, unknown>).__setState = (patch: Record<string, unknown>) => Object.assign(state, patch);
 (window as unknown as Record<string, unknown>).__event = (e: SceneEvent) => handle.event(e);
 if (!handle.ok) log("3D view not supported on this device");
+// covered areas (radio line, scale, sheet) as in the game: ground colour with a 1 px rule. One element
+// over the whole host (several overlapping layers made Chromium screenshots drop canvas rows).
+if (q.get("chrome") !== "0" && (insets.top || insets.right || insets.bottom || q.has("keepfit"))) {
+  const sheet = q.has("keepfit") ? Number(q.get("keepfit")) || 260 : insets.bottom;
+  const d = document.createElement("div");
+  d.className = "cover";
+  d.style.cssText = `position:absolute;inset:0;z-index:1;pointer-events:none;box-sizing:border-box;border-style:solid;border-width:${insets.top}px ${insets.right}px ${sheet}px ${insets.left}px`;
+  const r = document.createElement("div");
+  r.style.cssText = `position:absolute;inset:0;border-style:solid;border-color:var(--rule);border-width:${insets.top ? 1 : 0}px ${insets.right ? 1 : 0}px ${sheet ? 2 : 0}px 0`;
+  d.appendChild(r);
+  host.appendChild(d);
+}
 
 let frames = 0;
 let tOffset = 0;
@@ -126,6 +178,8 @@ function loop(now: number) {
   const v = view();
   document.body.style.background = v.palette.bg;
   document.body.style.color = v.palette.fg;
+  for (const el of host.querySelectorAll<HTMLElement>(".cover")) el.style.borderColor = v.palette.bg;
+  host.style.setProperty("--rule", v.palette.fg);
   handle.frame(v, fixedT !== null ? fixedT + tOffset : now);
   if (fixedT !== null && q.has("advance")) tOffset += 1000 / 60;
   frames++;

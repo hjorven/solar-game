@@ -1,40 +1,40 @@
-/* Fonts (portfolio, latin subset, local) */
-@font-face { font-family: "Instrument Serif"; src: url("/fonts/instrument-serif-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
-@font-face { font-family: "Instrument Serif"; src: url("/fonts/instrument-serif-latin-400-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+/* Fonts (plan 4.3): IBM Plex Mono for everything, Big Shoulders Stencil 700 for titles and stamps. Both OFL, local. */
 @font-face { font-family: "IBM Plex Mono"; src: url("/fonts/ibm-plex-mono-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
-@font-face { font-family: "Inter Tight"; src: url("/fonts/inter-tight-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Big Shoulders Stencil"; src: url("/fonts/big-shoulders-stencil-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-display: swap; }
 
 :root {
-  --bg: #191409; --bg2: #201a0e; --fg: #f1e9d6; --muted: #a79f8e; --line: #3f3726; --ctl-line: #7d7258;
-  --accent: #f2b200; --accent-text: #f2b200; --on-accent: #191409; --accent-fill: #f2b200;
-  --serif: "Instrument Serif", Georgia, serif;
+  --bg: #14120e; --bg2: #1d1a14; --fg: #efe8d6; --muted: #a39c8a; --line: #3a3428; --ctl-line: #7d7258;
+  --accent: #f2b200; --accent-text: #f2b200; --on-accent: #14120e; --accent-fill: #f2b200;
   --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
-  --sans: "Inter Tight", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --hit: 32px;
-  --hud-h: 56px;
-  --sat: env(safe-area-inset-top, 0px);
-  --sab: env(safe-area-inset-bottom, 0px);
-  --sal: env(safe-area-inset-left, 0px);
-  --sar: env(safe-area-inset-right, 0px);
+  --stencil: "Big Shoulders Stencil", "Arial Narrow", Impact, sans-serif;
+  --hit: 44px;
+  --rpx: 1px;
+  --r50: none; --r25: none; --r50-muted: none; --r50-acc: none;
   color-scheme: dark;
 }
 :root.paper { color-scheme: light; }
 :root.touch { --hit: 48px; }
 
-*, *::before, *::after { box-sizing: border-box; }
+/* plan 4.1 rule 1: no rounded corners anywhere, also on native controls */
+*, *::before, *::after { box-sizing: border-box; border-radius: 0 !important; }
 html { -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--bg); color: var(--fg); }
-body { font: 15px/1.4 var(--sans); -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { font: 13px/1.4 var(--mono); -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; font-variant-numeric: tabular-nums; }
 button, input, select, textarea { font: inherit; color: inherit; }
-button { touch-action: manipulation; cursor: pointer; }
-.mono, .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
-.serif { font-family: var(--serif); font-weight: 400; }
-.caps { font-family: var(--mono); font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); }
+button { touch-action: manipulation; cursor: pointer; background: none; border: 0; padding: 0; color: inherit; }
+* { touch-action: manipulation; }
+.mono, .num { font-family: var(--mono); }
+.stencil { font-family: var(--stencil); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.caps { font: 11px/1.3 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .muted { color: var(--muted); }
 .acc { color: var(--accent-text); }
-.sr { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.sr { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; padding: 0; border: 0; }
+:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 [hidden] { display: none !important; }
 .game-surface, .game-surface canvas { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 .game-surface canvas { -webkit-user-drag: none; }
 .game-surface input, .game-surface textarea { user-select: text; -webkit-user-select: text; }
+.px-icon { display: block; flex: none; }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+:root.reduced *, :root.reduced *::before, :root.reduced *::after { animation: none !important; transition: none !important; }

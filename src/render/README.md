@@ -20,8 +20,44 @@ host.setAttribute("aria-label", scene.describe(view));
 - Board pixel `p = max(1, round(2·DPR))` device pixels. Canvas is rounded down to a multiple of `p`,
   its CSS size is computed back from device pixels. Render target = canvas / p.
 - Test page: `npx vite` → `/render-test.html` (switches, URL params such as
-  `?phase=5&star=4&closed=6&fill=0.4&coverage=0.5&final=1&flare=1&paper=1&reduced=1&anchor=0&t=42&ui=0`).
-  Screenshots: `node tools/render-shot.mjs [baseUrl] [filter]` → `tests/e2e/screens/render/`.
+  `?phase=5&star=4&closed=6&fill=0.4&coverage=0.5&final=1&flare=1&paper=1&reduced=1&anchor=0&t=42&ui=0`,
+  and `open, lights, beam, ghost, ghostFill, hl, inset=t,r,b,l, keepfit, credits, gl=0, glfail=shader`;
+  `window.__scene` is the handle, `__renderDebug.measureEarth()` the Earth disc and ink share).
+  Screenshots: `node tools/render-shot.mjs [baseUrl] [filter] [outDir]` (devices x states).
+  E2E: `tests/e2e/scene.spec.ts`.
+
+## Field, camera, 2D layers (plan 3.5, team C)
+
+- `setSafeArea(insets, { keepFit })`: margins covered by DOM (radio line top 34, scale right 28/40,
+  sheet bottom). The camera uses `setViewOffset` so the board target sits at its field fraction
+  (`Board.ax/ay`), the distance makes `fit` fill half the short side of the field (`fieldCamera` in
+  `camera.ts`, tested in `camera.test.ts`). `keepFit`: distance of the field without the sheet, only
+  the image moves; changes step in 3 x 80 ms. Render targets still cover the whole canvas.
+- Every board has two `PixLayer`s (`tafeln/layer.ts`): a 1-bit buffer in board px uploaded as a
+  texture, drawn behind the 3D objects (Earth, sun rim, outlines, moon surface) and on top (beam,
+  corner brackets, Earth marker). The painters live in `paint/` and are shared with the fallback, so
+  WebGL and fallback frame the scene the same way.
+- Earth (`paint/earth.ts`): land masks from Natural Earth (public domain, `paint/landdata.ts`, 1 deg
+  world + 0.1 deg North Atlantic/Scandinavia), day crescent right (land 75 %, ocean 50 % raster),
+  twilight 25 %, 1 px contour, night coast dotted, 3 cloud bands, 400 lights in fixed order (Kiruna
+  first), count from `earthLights` (default 0.3 when the view has none).
+- Boards: 1 satellite (folded until `panelOpen`, unfolds in 3 steps, Earth top at 0.62, beam,
+  ghost, brackets), 2 station (60 % wide, Earth lower quarter, satellites as dots, ghost), 3 Moon
+  surface (horizon 0.66, rovers, mass driver, plants, Earth top left), 4 belt (+ Earth marker),
+  5 star (+ Earth marker, gap in the final act towards Earth, dark sun with ink rim when done,
+  credits camera from the star to Earth with `creditsT`). `showEarth` cuts to the globe.
+
+## Modes and fallback (plan 5.1, 5.2)
+
+One handle per session; `mode` is `webgl` or `fallback`, `onModeChange` / `onFallback` report changes
+(asynchronously). Reasons: `nogl` and `shader` (checked with `LINK_STATUS` after the first frame of
+every board and the output pass) and `forced` (`?gl=0`) are permanent; `timeout` (8 s of visible time
+from the first frame without a picture), `blank` (probe pixel exactly black) and `lost` switch back.
+Lost context: same canvas on `webglcontextrestored`; 3 s visible without it: new canvas and context;
+2 losses in 60 s: fallback until reload. `?glfail=shader` breaks every board and the output pass.
+`techInfo()` reports mode, reason, renderer, shader log, probe pixel, DPR, board px. The fallback
+(`fallback.ts`) draws the phase picture in Canvas 2D (at most 4 times per second), taps call `onTap`,
+the flare has a 32 CSS px hit area. `focusRect()` / `flareRect()` work in both modes.
 
 ## Input (on the canvas, `touch-action: none`)
 
@@ -29,8 +65,8 @@ host.setAttribute("aria-label", scene.describe(view));
   after 6 px movement, so taps stay taps.
 - Wheel / pinch / `zoomBy(f)`: zoom 0.6–1.6 inside a board; pushing further at the edge switches to the
   previous board (zoom in) or the next board (zoom out), never beyond `maxPhase`.
-- Tap (< 6 px): `cb.onTap()`; on the flare arc (26 CSS px tolerance) `cb.onFlareClick()` instead.
-  During the 4 s phase transition a tap skips it. Every input calls `cb.onInput()`.
+- Tap (< 6 px): `cb.onTap()` (every tap); on the flare arc (32 CSS px tolerance) `cb.onFlareClick()`
+  instead. During the 4 s phase transition a tap also skips it. Every input calls `cb.onInput()`.
 - 20 s without input: camera eases back to the standard view of the current phase board, then drifts
   0.5°/s (no drift with reduced motion).
 - `showBoard(p)` jumps to an earlier board (clamped to 1..maxPhase), `board()` returns the shown board.
@@ -73,5 +109,4 @@ letting the pattern slide under them, so it stays the default.
 - No "×N" counter for > 30 station modules and no foundry number on hover (needs text / hover in the UI).
 - No lock symbol at ring 8 for star 3 (the view has no "graphene researched" flag).
 - Red giant: no white-dwarf collapse animation after wrapping (shows the dark disc like every star).
-- On very tall portrait scenes (full-height phone) the little sun of board 1 is outside the frame.
 - `describe()` is English only.

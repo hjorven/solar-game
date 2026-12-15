@@ -82,7 +82,8 @@ function showAt(ctx: Ctx, id: BuildingId, anchor: Element, sheet: boolean, pinne
 
 export function attachInfo(ctx: Ctx, row: HTMLElement, id: BuildingId): void {
   row.addEventListener("pointerenter", (e) => {
-    if (e.pointerType !== "mouse") return;
+    // hover cards only with a real mouse on a non-touch device (emulated mice on phones hover after a tap)
+    if (e.pointerType !== "mouse" || ctx.touch) return;
     clearTimeout(timer);
     timer = window.setTimeout(() => showAt(ctx, id, row, false, false), 300);
   });

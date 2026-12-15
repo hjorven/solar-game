@@ -112,7 +112,7 @@ export function createDial(ctx: Ctx) {
     clear(arrangeBody);
     const n = Math.min(12, w.closed + 1);
     for (let i = 0; i < n; i++) {
-      const r = h("input", { type: "range", min: -120, max: 120, step: 1, value: Math.round((w.tilts[i] ?? 0) * 100), "aria-label": t("dial.ring", { n: i + 1 }) }) as HTMLInputElement;
+      const r = h("input", { type: "range", class: "range", min: -120, max: 120, step: 1, value: Math.round((w.tilts[i] ?? 0) * 100), "aria-label": t("dial.ring", { n: i + 1 }) }) as HTMLInputElement;
       r.addEventListener("input", () => arrangeRing(ctx.s, i, Number(r.value) / 100));
       arrangeBody.append(h("label", { class: "tilt" }, h("span", { style: "width:64px" }, t("dial.ring", { n: i + 1 })), r));
     }
