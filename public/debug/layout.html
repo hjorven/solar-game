@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>Solar Sails · layout probe</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #14120e; color: #efe8d6; font: 14px/1.4 ui-monospace, Menlo, monospace; }
+      #probe { position: fixed; top: 0; left: 0; width: 0; height: 0; visibility: hidden;
+        padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+      #box { position: fixed; inset: 0; top: 0; left: 0; right: 0; bottom: 0; border: 2px solid #f2b200; box-sizing: border-box; }
+      #dvh { position: absolute; top: 0; left: 0; width: 0; height: 100vh; height: 100dvh; }
+      pre { margin: 0; padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 12px max(12px, env(safe-area-inset-left)); white-space: pre-wrap; }
+      button { font: inherit; color: #14120e; background: #efe8d6; border: 0; border-radius: 0; min-height: 48px; padding: 0 16px; margin: 0 12px; }
+    </style>
+  </head>
+  <body>
+    <div id="probe"></div>
+    <div id="box"></div>
+    <div id="dvh"></div>
+    <pre id="out">measuring …</pre>
+    <button id="copy" type="button">Copy</button>
+    <script>
+      // Static probe for real devices (plan 5.4 item 0). No build step, no game code.
+      function webgl() {
+        try {
+          const c = document.createElement("canvas");
+          const gl = c.getContext("webgl2");
+          if (!gl) return "no webgl2";
+          const ext = gl.getExtension("WEBGL_debug_renderer_info");
+          return "webgl2 · " + (ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+        } catch (e) { return "error " + e; }
+      }
+      const gl = webgl();
+      function measure() {
+        const p = getComputedStyle(document.getElementById("probe"));
+        const vv = window.visualViewport;
+        const box = document.getElementById("box").getBoundingClientRect();
+        const lines = [
+          "innerWidth x innerHeight      " + innerWidth + " x " + innerHeight,
+          "clientWidth x clientHeight    " + document.documentElement.clientWidth + " x " + document.documentElement.clientHeight,
+          "visualViewport w x h          " + (vv ? Math.round(vv.width) + " x " + Math.round(vv.height) + " (scale " + vv.scale.toFixed(2) + ", top " + Math.round(vv.offsetTop) + ")" : "none"),
+          "fixed inset:0 box             " + Math.round(box.width) + " x " + Math.round(box.height),
+          "100dvh                        " + Math.round(document.getElementById("dvh").getBoundingClientRect().height),
+          "safe-area top/right/bot/left  " + [p.paddingTop, p.paddingRight, p.paddingBottom, p.paddingLeft].map(parseFloat).join(" / "),
+          "devicePixelRatio              " + devicePixelRatio,
+          "orientation portrait          " + matchMedia("(orientation: portrait)").matches,
+          "display-mode standalone       " + (matchMedia("(display-mode: standalone)").matches || navigator.standalone === true),
+          "pointer coarse / fine         " + matchMedia("(pointer: coarse)").matches + " / " + matchMedia("(pointer: fine)").matches,
+          "structuredClone / locks       " + (typeof structuredClone) + " / " + (navigator.locks ? "yes" : "no"),
+          "graphics                      " + gl,
+          "userAgent                     " + navigator.userAgent,
+        ];
+        document.getElementById("out").textContent = lines.join("\n");
+      }
+      let raf = 0;
+      const again = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(measure); };
+      addEventListener("resize", again);
+      if (window.visualViewport) visualViewport.addEventListener("resize", again);
+      matchMedia("(orientation: portrait)").addEventListener?.("change", again);
+      measure();
+      document.getElementById("copy").addEventListener("click", () => {
+        navigator.clipboard?.writeText(document.getElementById("out").textContent);
+      });
+    </script>
+  </body>
+</html>

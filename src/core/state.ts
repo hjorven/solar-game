@@ -76,6 +76,8 @@ export interface MetaState {
   totals: { taps: number; flares: number; purchases: number; playTime: number; ringsClosed: number };
   /** seeds earned per star (for the star map) */
   seedsByStar: number[];
+  /** story layer state (src/story, StoryState). Opaque for the core: copied on prestige, saved and loaded as is */
+  story?: unknown;
 }
 
 export interface GameState {

@@ -11,6 +11,11 @@ export function speedBonus(refMin: number, timeS: number): number {
   return Math.min(SEEDS_SPEED_MAX, Math.floor(((ref - timeS) / ref) * 10 + 1e-9));
 }
 
+/** deep copy of plain JSON data. structuredClone needs Safari 15.4; meta is plain JSON, so this works everywhere */
+export function cloneJson<T>(v: T): T {
+  return typeof structuredClone === "function" ? structuredClone(v) : (JSON.parse(JSON.stringify(v)) as T);
+}
+
 /** Called once at 100 %: freezes the seeds of this star. */
 export function completeStar(s: GameState): void {
   if (s.wrap) return;
@@ -44,7 +49,7 @@ export function availableCards(meta: MetaState): CardId[] {
  */
 export function prestige(s: GameState, card?: CardId, seed?: number): GameState | null {
   if (!s.done || !s.wrap) return null;
-  const meta: MetaState = structuredClone(s.meta);
+  const meta: MetaState = cloneJson(s.meta);
   if (s.starN === 0) meta.endlessDone++;
   else {
     meta.starsDone = Math.max(meta.starsDone, s.starN);

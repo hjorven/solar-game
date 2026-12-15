@@ -2,6 +2,7 @@
 // time warp, jump to phase / ring 11 / final act / wrapped, pick a star, give resources.
 import { catchFlare, flareVisible, newGame, noteInput, runShop, setCompanionDial, setDial, tap, tick, type GameState } from "../core/index.ts";
 import { speedDial } from "../../tools/player.ts";
+import { cloneJson } from "../core/prestige.ts";
 
 export interface DebugApi {
   get(): GameState;
@@ -81,7 +82,7 @@ export function mountDebug(api: DebugApi): void {
   for (let n = 1; n <= 7; n++)
     btn("★" + n, () => {
       const old = api.get();
-      const meta = structuredClone(old.meta);
+      const meta = cloneJson(old.meta);
       meta.starsDone = Math.max(meta.starsDone, n - 1);
       meta.seeds = Math.max(meta.seeds, 12 * (n - 1));
       api.set(newGame({ star: n, meta }));
