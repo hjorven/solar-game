@@ -1,4 +1,6 @@
-# Type check, unit and balance tests, build and Playwright UI tests on every pull request.
+# Type check, unit and balance tests, build, bundle size and Playwright UI tests on every pull request.
+# Playwright runs as a matrix per browser (plan 5.4 point 2): chromium (SwiftShader WebGL), firefox
+# (no isMobile), webkit (WebGL may be missing on Linux: the scene fallback is allowed there).
 name: CI
 
 on:
@@ -14,7 +16,7 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:
@@ -29,15 +31,37 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
-      - name: UI tests
-        run: npx playwright test --trace off
+      - name: Bundle size
+        run: node tools/size-check.mjs
+
+  e2e:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Install ${{ matrix.browser }}
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: UI tests (${{ matrix.browser }})
+        run: npx playwright test --trace off --project "${{ matrix.browser }}-*"
       - name: Upload report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: playwright-report
+          name: playwright-${{ matrix.browser }}
           path: |
             playwright-report/
             test-results/

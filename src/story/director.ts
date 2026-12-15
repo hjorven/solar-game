@@ -63,6 +63,11 @@ export const ALL_FLAGS: StoryFlag[] = [
   "chartSeen",
 ];
 
+/** waiting instructions dropped once the player already did what they ask */
+const OBSOLETE_WHEN: Record<string, StoryFlag> = { "p1.buy": "firstBuy" };
+/** taps after which the player evidently knows that tapping gives energy */
+const TAPS_KNOWN = 3;
+
 /** delay of open.1 after the first frame (plan 1.3) */
 const OPEN_DELAY_MS = 800;
 /** pending lines whose time passed while the game was closed come this long after loading (plan 1.2 rule 8) */
@@ -349,10 +354,12 @@ class Director implements StoryDirector {
       if (this.flags.has(l.sets!)) continue;
       if (this.seen.has(l.id) && this.holds(l, s, events, nowMs, unfolded)) this.flags.add(l.sets!);
     }
-    // idle nudges that became pointless while waiting
+    // idle nudges and instructions that became pointless while waiting (integration: "Build a second cell"
+    // must not come after the cell was bought, "Unfold your panel" not after unfolding)
     for (const w of this.queue.waiting) {
       const l = lineById(w.id);
-      if (l?.trigger.kind === "idle" && this.flags.has(l.trigger.flagMissing)) {
+      const done = OBSOLETE_WHEN[w.id];
+      if ((l?.trigger.kind === "idle" && this.flags.has(l.trigger.flagMissing)) || (done && this.flags.has(done)) || (w.id === "p1.tap" && s.run.taps >= TAPS_KNOWN)) {
         this.forget(w.id, true);
         break;
       }
@@ -503,6 +510,8 @@ class Director implements StoryDirector {
         return !this.skipIntro;
       case "idle":
         if (this.flags.has(tr.flagMissing)) return false;
+        // "Tap the panel" only for players who have not found the tap yet (plan 2.3 "only when needed")
+        if (l.id === "p1.tap" && s.run.taps >= TAPS_KNOWN) return false;
         if (tr.flagMissing === "panelUnfolded") return !unfolded && nowMs - this.startMs >= tr.ms;
         return unfolded && s.t * 1000 >= tr.ms;
       case "flag":

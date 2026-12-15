@@ -53,8 +53,11 @@ describe("story director", () => {
   it("2.1 first three minutes: line order with the real core", () => {
     const story = createStory(undefined);
     const r = firstMinutes(story, 300);
-    const want = ["open.1", "open.2", "p1.unfold", "p1.buy", "p1.first", "mark.beam", "mark.lamp", "p1.wing", "p1.flare", "p1.flareOk", "p1.smallsat", "p1.ghost", "p1.out", "p2.in"];
+    // p1.buy ("Build a second cell") is dropped when the cell is bought before the line gets its turn
+    // (integration play test: it came 4 s after the purchase). The simulated player buys at once.
+    const want = ["open.1", "open.2", "p1.unfold", "p1.first", "mark.beam", "mark.lamp", "p1.wing", "p1.flare", "p1.flareOk", "p1.smallsat", "p1.ghost", "p1.out", "p2.in"];
     expect(inOrder(r.shown, want), r.shown.join(" ")).toBe(true);
+    if (r.shown.includes("p1.buy")) expect(r.shown.indexOf("p1.buy")).toBeLessThan(r.shown.indexOf("p1.first"));
     const logged = story.save().log.map((e) => e.id);
     for (const m of ["mark.fridge", "mark.house"]) expect(r.shown.includes(m) || logged.includes(m), m).toBe(true);
     expect(r.s.phase).toBe(2);

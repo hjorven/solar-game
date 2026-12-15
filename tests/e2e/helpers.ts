@@ -9,7 +9,7 @@ export const dev = (info: TestInfo) => info.project.name.replace(/^(chromium|fir
 export const browserOf = (info: TestInfo) => info.project.name.split("-")[0];
 
 /** console errors that are driver noise, not game errors */
-export const realErrors = (e: string[]) => e.filter((x) => !/GPU stall|ReadPixels|WebGL: INVALID|swiftshader|GL Driver/i.test(x));
+export const realErrors = (e: string[]) => e.filter((x) => !/GPU stall|ReadPixels|WebGL: INVALID|swiftshader|GL Driver|Error creating WebGL context|WebGL context could not be created/i.test(x));
 
 function collect(page: Page): string[] {
   const errors: string[] = [];
