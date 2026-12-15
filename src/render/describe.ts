@@ -8,11 +8,12 @@ const cap = (n: number, m: number) => (n > m ? `${m}+` : `${n}`);
 export function describeView(view: SceneView, board: Phase): string {
   switch (board) {
     case 1:
-      return `Satellite with ${cap(view.cells, 60)} solar cells, ${view.wings} panel wings and ${cap(view.smallsats, 12)} smallsats above Earth`;
+      if (view.panelOpen === false) return "Folded satellite above the night side of Earth, a few lights in northern Sweden, the sun at the top right";
+      return `Satellite with ${cap(view.cells, 60)} solar cells, ${view.wings} panel wings and ${cap(view.smallsats, 12)} smallsats above Earth${view.beam ? ", power beam to Kiruna" : ""}`;
     case 2:
       return `Space station with ${view.modules} modules and ${view.mirrors} mirror sails in Earth orbit`;
     case 3:
-      return `Earth and Moon with ${cap(view.rovers, 40)} rovers, ${view.drivers} mass drivers and ${view.plants} lunar plants`;
+      return `On the Moon: ${cap(view.rovers, 40)} rovers, ${view.drivers} mass drivers and ${view.plants} lunar plants, Earth in the sky`;
     case 4:
       return `Inner solar system with ${cap(view.foundries, 40)} sail foundries in the asteroid belt and ${view.tugs} ore tugs`;
     case 5: {

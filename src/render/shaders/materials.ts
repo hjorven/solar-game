@@ -75,7 +75,7 @@ export function sphereMaterial(g: Globals, o: SphereOpts): ShaderMaterial {
         float d2 = dot(p, p);
         if (d2 > 1.0) discard;
         float rpx = sqrt(d2) * R;
-        if (uDark > 0.5) { outIdx(rpx > R - 1.0 ? 2.0 : 0.0); return; }
+        if (uDark > 0.5) { outIdx(rpx > R - 1.0 ? 1.0 : 0.0); return; }
         vec3 n = vec3(p, sqrt(max(0.0, 1.0 - d2)));
         vec3 o = normalize(vObj);
         vec2 cell = rasterCell(fc, uCenter);
@@ -155,6 +155,8 @@ export function shellMaterial(g: Globals): ShaderMaterial {
       uCenter: { value: new Vector2() },
       uRadius: { value: 10 },
       uCov: { value: 0 },
+      uGap: { value: 0 },
+      uGapDir: { value: new Vector2(1, 0) },
     },
     depthWrite: false,
     side: FrontSide,
@@ -163,7 +165,8 @@ export function shellMaterial(g: Globals): ShaderMaterial {
     fragmentShader:
       FRAG_HEAD +
       /* glsl */ `
-      uniform vec2 uCenter; uniform float uRadius, uCov;
+      uniform vec2 uCenter; uniform float uRadius, uCov, uGap;
+      uniform vec2 uGapDir;
       void main() {
         vec2 fc = floor(gl_FragCoord.xy);
         vec2 c = mix(uCenter, floor(uCenter) + 0.5, uAnchor);
@@ -174,6 +177,8 @@ export function shellMaterial(g: Globals): ShaderMaterial {
         float nz = sqrt(1.0 - d2);
         float dens = uCov * (0.5 + 0.45 * (1.0 - nz));
         if (sqrt(d2) * R > R - 1.0 && uCov > 0.02) dens = 1.0;
+        // final act: one gap that follows the Earth (plan 4.5.9)
+        if (uGap > 0.0 && dot(normalize(p + vec2(1e-5)), uGapDir) > uGap && d2 > 0.04) discard;
         vec2 cell = rasterCell(fc, uCenter);
         // shifted Bayer so the shell does not sit on the sun raster
         if (dens <= bayer8(cell + vec2(4.0, 2.0))) discard;
@@ -232,7 +237,8 @@ export function flatMaterial(g: Globals, o: { level: number; idx?: number; ambie
         #endif
         vec2 cell = rasterCell(floor(gl_FragCoord.xy), uCenter);
         float on = level > bayer8(cell) ? 1.0 : 0.0;
-        outIdx(on * (uFlash > 0.5 ? 2.0 : uIdx));
+        if (uFlash > 0.5) on = 1.0 - on;
+        outIdx(on * uIdx);
       }`,
   });
 }

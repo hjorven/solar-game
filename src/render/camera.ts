@@ -78,16 +78,65 @@ export class CameraRig {
   }
 }
 
-/** Place a camera around target so that radius `fit` fills the shorter side at zoom 1. */
-export function placeCamera(cam: PerspectiveCamera, target: Vector3, fit: number, yaw: number, pitch: number, zoom: number, aspect: number): void {
-  const t = Math.tan((cam.fov * Math.PI) / 360);
-  const dist = fit / (t * Math.min(1, aspect)) / zoom;
+export interface FieldInsets {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+export interface FieldCam {
+  /** camera distance to the target */
+  dist: number;
+  /** view offset (same unit as W, H) */
+  offX: number;
+  offY: number;
+}
+
+/**
+ * Camera for the visible field (plan 3.5). W, H = drawing area; ins = covered margins (same unit);
+ * the target appears at the field fraction (ax, ay) (0,0 top left), radius `fit` fills half the
+ * short side of the field at zoom 1. `sizeIns` (keepFit): margins whose field sets the distance,
+ * the offset still follows `ins`.
+ */
+export function fieldCamera(W: number, H: number, ins: FieldInsets, fovDeg: number, fit: number, zoom: number, ax = 0.5, ay = 0.5, sizeIns: FieldInsets = ins): FieldCam {
+  const vw = Math.max(1, W - ins.left - ins.right), vh = Math.max(1, H - ins.top - ins.bottom);
+  const sw = Math.max(1, W - sizeIns.left - sizeIns.right), sh = Math.max(1, H - sizeIns.top - sizeIns.bottom);
+  const tanHalf = Math.tan((fovDeg * Math.PI) / 360);
+  const dist = fit / (tanHalf * Math.min(sh / H, (W / H) * (sw / W))) / zoom;
+  return { dist, offX: W / 2 - ins.left - ax * vw, offY: H / 2 - ins.top - ay * vh };
+}
+
+const NO_INSETS: FieldInsets = { top: 0, right: 0, bottom: 0, left: 0 };
+
+/**
+ * Place a camera around target so that radius `fit` fills half the shorter side of the field at
+ * zoom 1 and the target sits at the field fraction (ax, ay). W, H, insets in board pixels.
+ */
+export function placeCamera(
+  cam: PerspectiveCamera,
+  target: Vector3,
+  fit: number,
+  yaw: number,
+  pitch: number,
+  zoom: number,
+  W: number,
+  H: number,
+  ins: FieldInsets = NO_INSETS,
+  ax = 0.5,
+  ay = 0.5,
+  sizeIns: FieldInsets = ins,
+): void {
+  const f = fieldCamera(W, H, ins, cam.fov, fit, zoom, ax, ay, sizeIns);
+  const dist = f.dist;
   const cp = Math.cos(pitch);
   cam.position.set(target.x + Math.sin(yaw) * cp * dist, target.y + Math.sin(pitch) * dist, target.z + Math.cos(yaw) * cp * dist);
-  cam.aspect = aspect;
+  cam.aspect = W / H;
   cam.near = Math.max(0.01, dist * 0.02);
   cam.far = 3000;
   cam.lookAt(target);
+  if (Math.abs(f.offX) > 1e-6 || Math.abs(f.offY) > 1e-6) cam.setViewOffset(W, H, f.offX, f.offY, W, H);
+  else cam.clearViewOffset();
   cam.updateProjectionMatrix();
   cam.updateMatrixWorld(true);
 }

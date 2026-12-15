@@ -5,7 +5,7 @@ import type { SceneHandle } from "../render/types.ts";
 import type { Settings } from "../platform/settings.ts";
 
 export type LayoutName = "pc" | "tab" | "phone" | "phoneq";
-export type TabName = "build" | "projects" | "swarm" | "stars";
+export type TabName = "build" | "projects" | "swarm" | "stars" | "log";
 export type QtyChoice = 1 | 10 | 100 | "max";
 
 export interface Ctx {

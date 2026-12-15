@@ -15,6 +15,15 @@ import {
 } from "three";
 import type { Phase, SceneEvent, SceneView } from "../types.ts";
 import { coronaMaterial, DETAIL, pointsMaterial, sphereMaterial, type Globals, type SphereOpts } from "../shaders/materials.ts";
+import type { FieldInsets } from "../camera.ts";
+import type { Field } from "../paint/boards.ts";
+import type { Rect } from "../paint/pixbuf.ts";
+import { isLayerGeometry, PixLayer } from "./layer.ts";
+
+/** measurements the boards leave for tests and techInfo (board px, top-left origin) */
+export interface BoardStats {
+  earth: { cx: number; cy: number; r: number } | null;
+}
 
 export interface FrameCtx {
   view: SceneView;
@@ -27,6 +36,13 @@ export interface FrameCtx {
   reduced: boolean;
   /** max sail points for this board (quality, resolution) */
   maxPoints: number;
+  /** visible field in board px (top-left origin) and the field that sets the scale (keepFit) */
+  field: Field;
+  ins: FieldInsets;
+  sizeIns: FieldInsets;
+  /** rendered frames (for 1-px-per-frame motion) */
+  frameNo: number;
+  stats: BoardStats;
 }
 
 export interface Disc {
@@ -139,7 +155,7 @@ function SPHERE(seg: number): SphereGeometry {
   return s;
 }
 function isShared(geo: BufferGeometry): boolean {
-  if (geo === quad) return true;
+  if (geo === quad || isLayerGeometry(geo)) return true;
   for (const s of sphereCache.values()) if (s === geo) return true;
   return false;
 }
@@ -286,12 +302,37 @@ export abstract class Board {
   fov = 30;
   /** world point the camera orbits */
   readonly target = new Vector3();
+  /** where the target appears in the field (fractions, 0,0 top left) */
+  ax = 0.5;
+  ay = 0.5;
+  /** 2D layers: behind the 3D objects (after the star field) and on top */
+  readonly bg = new PixLayer(-1);
+  readonly fg = new PixLayer(50);
   protected flashes: { keys: string[]; mats: ShaderMaterial[]; until: number }[] = [];
   protected readonly g: Globals;
   constructor(g: Globals) {
     this.g = g;
+    this.scene.add(this.bg.mesh, this.fg.mesh);
   }
+  /** set fit / target / ax / ay for the field before the camera is placed */
+  layout(_ctx: FrameCtx): void {}
   abstract update(ctx: FrameCtx): void;
+  /** paint the 2D layers (after update, camera placed). Default: probe pixel only */
+  paint(ctx: FrameCtx): void {
+    const L = this.bg;
+    const fresh = L.size(ctx.res.x, ctx.res.y);
+    if (fresh || L.key !== "probe") {
+      L.buf.clear();
+      probePixel(L);
+      L.key = "probe";
+      L.commit();
+    }
+    this.fg.size(ctx.res.x, ctx.res.y);
+  }
+  /** main object of the board in board px (top-left origin) */
+  focusPx(_ctx: FrameCtx): Rect | null {
+    return null;
+  }
   /** star disc in board pixels (for the flare arc); null = no star on this board */
   sunDisc(): Disc | null {
     return null;
@@ -320,6 +361,8 @@ export abstract class Board {
   /** rebuild resolution-dependent geometry (sail points) */
   resize(_maxPoints: number, _minDim: number): void {}
   dispose(): void {
+    this.bg.dispose();
+    this.fg.dispose();
     this.scene.traverse((o) => {
       const m = o as Mesh;
       if (m.geometry && !isShared(m.geometry)) m.geometry.dispose();
@@ -331,4 +374,30 @@ export abstract class Board {
 
 export function clamp(v: number, a: number, b: number): number {
   return v < a ? a : v > b ? b : v;
+}
+
+/** bottom-left board pixel is always ground: the probe (plan 5.1 point 3) reads it */
+export function probePixel(L: PixLayer): void {
+  L.buf.set(0, L.buf.h - 1, 1);
+}
+
+const _b = new Vector3();
+/** projected bounding rect (board px, top-left origin) of local corners transformed by m */
+export function projectRect(corners: Vector3[], obj: Object3D, cam: PerspectiveCamera, res: Vector2): Rect {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const c of corners) {
+    _b.copy(c).applyMatrix4(obj.matrixWorld).project(cam);
+    const x = (_b.x * 0.5 + 0.5) * res.x, y = (1 - (_b.y * 0.5 + 0.5)) * res.y;
+    x0 = Math.min(x0, x);
+    y0 = Math.min(y0, y);
+    x1 = Math.max(x1, x);
+    y1 = Math.max(y1, y);
+  }
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
+export function boxCorners(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): Vector3[] {
+  const out: Vector3[] = [];
+  for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [z0, z1]) out.push(new Vector3(x, y, z));
+  return out;
 }

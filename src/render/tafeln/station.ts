@@ -1,13 +1,14 @@
-// Board 2: space station. Earth as an engraved globe, the station on a dotted orbit.
+// Board 2: space station (plan 3.5): station big at (0.45 / 0.42) of the field, 60 % wide; Earth in
+// the lower quarter with lights (2D layer), satellites as dots, outline of the moon base top right.
 // Every Station Module docks onto a tree (up to 30 visible), Mirror Sails are bright plates.
 import { BoxGeometry, BufferGeometry, Float32BufferAttribute, LineSegments, Mesh, Object3D, PlaneGeometry, Vector3 } from "three";
-import { DETAIL, flatMaterial, lineMaterial, type Globals } from "../shaders/materials.ts";
-import { Board, Body, dottedOrbit, starField, toPx, type FrameCtx } from "./common.ts";
+import { flatMaterial, lineMaterial, type Globals } from "../shaders/materials.ts";
+import { Board, boxCorners, probePixel, projectRect, starField, toPx, type FrameCtx } from "./common.ts";
+import { drawEarth, earthPlace2, ghostRect, paintBrackets, paintGhost, portrait, short } from "../paint/boards.ts";
+import { I, type Rect } from "../paint/pixbuf.ts";
 
 const MAX_MODULES = 30;
 const MAX_MIRRORS = 12;
-const ORBIT = 1.62;
-const ORBIT_TILT = 0.38;
 
 /** module slots: main axis grows outwards, branches up/down */
 function moduleSlots(): Vector3[] {
@@ -23,7 +24,8 @@ function moduleSlots(): Vector3[] {
 
 export class StationBoard extends Board {
   readonly phase = 2 as const;
-  private earth: Body;
+  private ghost: Rect | null = null;
+  private radius = 0.5;
   private station = new Object3D();
   private stPivot = new Object3D();
   private modMat;
@@ -39,20 +41,14 @@ export class StationBoard extends Board {
     this.fit = 2.05;
     this.pitch = 0.32;
     this.yaw = 0.0;
+    this.ax = 0.45;
+    this.ay = 0.42;
     this.scene.add(starField(g, 400, 5200, 2));
-    this.earth = new Body(g, 1, { mode: "hatch", detail: DETAIL.earth, idx: 1, rim: true, gain: 1.12, ambient: 0.1, seed: 2.0 }, 64);
-    this.earth.mesh.rotation.set(0.35, 0, 0.2);
-    this.scene.add(this.earth.mesh);
-
-    const orbit = dottedOrbit(this.g, ORBIT, 330);
-    orbit.rotation.x = ORBIT_TILT;
-    this.scene.add(orbit);
-    this.stPivot.rotation.x = ORBIT_TILT;
     this.stPivot.add(this.station);
     this.scene.add(this.stPivot);
 
     // station: core + modules + two solar wings (scaled up for readability)
-    this.modMat = flatMaterial(g, { level: 1.4, ambient: 0.7 });
+    this.modMat = flatMaterial(g, { level: 0.95, ambient: 0.45 });
     const box = new BoxGeometry(0.075, 0.05, 0.05);
     const core = new Mesh(new BoxGeometry(0.1, 0.06, 0.06), this.modMat);
     this.station.add(core);
@@ -63,22 +59,22 @@ export class StationBoard extends Board {
       this.mods.push(m);
       this.station.add(m);
     }
-    this.panelMat = flatMaterial(g, { level: 0.5, ambient: 0.6, double: true });
-    const pg = new PlaneGeometry(0.12, 0.34);
+    this.panelMat = flatMaterial(g, { level: 0.55, ambient: 0.6, double: true });
+    const pg = new PlaneGeometry(0.15, 0.4);
     for (const sx of [-1, 1]) {
       const pm = new Mesh(pg, this.panelMat);
-      pm.position.set(0, 0, sx * 0.13);
+      pm.position.set(0, 0, sx * 0.3);
       pm.rotation.x = Math.PI / 2;
       pm.rotation.z = Math.PI / 2;
       this.station.add(pm);
     }
     const tg = new BufferGeometry();
-    tg.setAttribute("position", new Float32BufferAttribute([0, 0, -0.3, 0, 0, 0.3], 3));
+    tg.setAttribute("position", new Float32BufferAttribute([0, 0, -0.5, 0, 0, 0.5], 3));
     this.truss = new LineSegments(tg, lineMaterial(g, 1));
     this.station.add(this.truss);
 
-    this.mirMat = flatMaterial(g, { level: 1.4, ambient: 0.7, double: true });
-    const mg = new PlaneGeometry(0.11, 0.11);
+    this.mirMat = flatMaterial(g, { level: 0.8, ambient: 0.5, double: true });
+    const mg = new PlaneGeometry(0.08, 0.08);
     for (let i = 0; i < MAX_MIRRORS; i++) {
       const m = new Mesh(mg, this.mirMat);
       const a = (i / MAX_MIRRORS) * Math.PI * 2;
@@ -93,13 +89,30 @@ export class StationBoard extends Board {
     this.addFlash(["mirror"], [this.mirMat]);
   }
 
+  override layout(ctx: FrameCtx): void {
+    const v = ctx.view;
+    const n = Math.min(MAX_MODULES, Math.max(0, Math.floor(v.modules)));
+    const nm = Math.min(MAX_MIRRORS, Math.max(0, Math.floor(v.mirrors)));
+    // bounding radius of what is built (station grows into its frame, no pumping while it turns)
+    // modules and the solar wings set the frame; mirror sails may reach beyond it
+    let r = 0.52;
+    for (let i = 0; i < n; i++) r = Math.max(r, this.mods[i].position.length() + 0.06);
+    void nm;
+    const rad = r * 1.6;
+    this.radius = this.radius === 0.5 ? rad : this.radius + (rad - this.radius) * Math.min(1, ctx.dt * 3);
+    const f = ctx.field;
+    const frac = portrait(f) ? 0.6 : 0.4;
+    const k = (2 * this.radius) / (frac * short(f));
+    this.fit = (k * short(f)) / 2;
+    this.target.set(0, 0, 0);
+  }
+
   update(ctx: FrameCtx): void {
     const v = ctx.view;
     const t = ctx.t;
-    const a = 0.25 + t * 0.012;
-    this.station.position.set(Math.sin(a) * ORBIT, 0, Math.cos(a) * ORBIT);
-    this.station.rotation.y = a + Math.PI / 2;
-    this.earth.mesh.rotation.y = t * 0.01;
+    this.station.position.set(0, 0, 0);
+    this.station.rotation.y = ctx.reduced ? 1.2 : 1.2 + 0.2 * Math.sin(t * 0.04);
+    this.station.rotation.x = 0.12;
     this.scene.updateMatrixWorld(true);
 
     const n = Math.min(MAX_MODULES, Math.max(0, Math.floor(v.modules)));
@@ -107,7 +120,6 @@ export class StationBoard extends Board {
     const nm = Math.min(MAX_MIRRORS, Math.max(0, Math.floor(v.mirrors)));
     this.mirrors.forEach((m, i) => (m.visible = i < nm));
 
-    this.earth.update(ctx, this.light, true);
     const c = toPx(this.station.getWorldPosition(new Vector3()), ctx.camera, ctx.res);
     const L = this.light.clone().transformDirection(ctx.camera.matrixWorldInverse);
     for (const m of [this.modMat, this.panelMat, this.mirMat]) {
@@ -115,5 +127,57 @@ export class StationBoard extends Board {
       (m.uniforms.uLight.value as Vector3).copy(L);
     }
     this.applyFlashes(t);
+  }
+
+  override focusPx(ctx: FrameCtx): Rect | null {
+    const r = this.radius / 1.6;
+    return projectRect(boxCorners(-r, r, -r * 0.8, r * 0.8, -r * 0.3, r * 0.3), this.station, ctx.camera, ctx.res);
+  }
+
+  override paint(ctx: FrameCtx): void {
+    const v = ctx.view;
+    const f = ctx.field;
+    const t = ctx.t;
+    const bg = this.bg, fg = this.fg;
+    const fresh = bg.size(ctx.res.x, ctx.res.y);
+    fg.size(ctx.res.x, ctx.res.y);
+    const e = earthPlace2(f);
+    const clip = { x: f.x, y: f.y, w: f.w, h: f.h };
+    const ghost = v.ghost ?? null;
+    const sats = Math.min(24, 6 + Math.floor(Math.max(0, v.smallsats)) + Math.floor(Math.max(0, v.cells) / 12));
+    const tick = v.reducedMotion ? 0 : Math.floor(t * 2);
+    const key = [f.x, f.y, f.w, f.h, f.sw, f.sh, Math.round((v.earthLights ?? 0.3) * 400), ghost, Math.round((v.ghostFill ?? 0) * 40), sats, tick].join(",");
+    if (fresh || key !== bg.key) {
+      bg.key = key;
+      const b = bg.buf;
+      b.clear();
+      drawEarth(b, e, v, t, clip);
+      // satellites as 2x2 dots on two arcs above the limb, drifting 1 px per half second
+      for (let i = 0; i < sats; i++) {
+        const lane = i % 2;
+        const span = f.w + 20;
+        const x = f.x - 10 + ((((i * 0.618034) % 1) * span + tick * (lane ? 1 : -1)) % span + span) % span;
+        const dx = x - e.cx;
+        const rr = e.R + (lane ? 0.05 : 0.09) * f.h;
+        const y = e.cy - Math.sqrt(Math.max(0, rr * rr - dx * dx));
+        if (y > f.y + 2 && y < f.y + f.h) b.rect(x, y, 2, 2, I);
+      }
+      this.ghost = ghost ? ghostRect(f, ghost, 0.82, 0.15) : null;
+      if (ghost && this.ghost) paintGhost(b, ghost, this.ghost, v.ghostFill ?? 0, t);
+      probePixel(bg);
+      bg.commit();
+    }
+    ctx.stats.earth = { cx: e.cx, cy: e.cy, r: e.R };
+    const hl = v.highlight ?? null;
+    if (hl || fg.key !== "off") {
+      fg.key = hl ? "on" : "off";
+      fg.buf.clear();
+      if (hl === "ghost" && this.ghost) paintBrackets(fg.buf, this.ghost, t, v.reducedMotion);
+      else if (hl === "panel") {
+        const r = this.focusPx(ctx);
+        if (r) paintBrackets(fg.buf, r, t, v.reducedMotion);
+      }
+      fg.commit();
+    }
   }
 }

@@ -110,6 +110,11 @@ export class RingSet {
     old.dispose();
   }
 
+  /** outer ring radius (world) */
+  outer(): number {
+    return this.r0 + this.dr * 11;
+  }
+
   setRadii(r0: number, dr: number): void {
     this.r0 = r0;
     this.dr = dr;

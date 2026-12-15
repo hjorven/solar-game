@@ -5,6 +5,7 @@ import type { Ctx } from "./ctx.ts";
 import { h, setText } from "./dom.ts";
 import { openModal, type Modal } from "./app.ts";
 import { area, dur, energy, mass } from "./format.ts";
+import { runtime, setSkipIntro, skipIntro } from "./runtime.ts";
 
 function seg<T extends string>(opts: [T, string][], cur: T, onPick: (v: T) => void, label: string): HTMLElement {
   const el = h("div", { class: "seg", role: "group", "aria-label": label });
@@ -53,12 +54,18 @@ export function openMenu(ctx: Ctx, actions: { onImport: (s: GameState) => void; 
     row(t("menu.mode"), seg([["dark", t("menu.mode.dark")], ["paper", t("menu.mode.paper")]], st.paper ? "paper" : "dark", (v) => ((st.paper = v === "paper"), apply()), t("menu.mode"))),
     row(t("menu.numbers"), seg([["si", t("menu.numbers.si")], ["sci", t("menu.numbers.sci")]], st.sci ? "sci" : "si", (v) => ((st.sci = v === "sci"), apply()), t("menu.numbers"))),
   );
+  content.append(row(t("menu.skipIntro"), seg([["on", t("menu.on")], ["off", t("menu.off")]], skipIntro() ? "on" : "off", (v) => setSkipIntro(v === "on"), t("menu.skipIntro"))));
   const starsBtn = h("button", { type: "button", class: "btn" }, t("menu.stats"));
   starsBtn.addEventListener("click", () => {
     m.close();
     actions.openStars();
   });
-  content.append(h("div", { class: "btn-row" }, starsBtn));
+  const techBtn = h("button", { type: "button", class: "btn" }, t("menu.techInfo"));
+  techBtn.addEventListener("click", () => {
+    m.close();
+    runtime.openTechInfo?.();
+  });
+  content.append(h("div", { class: "btn-row" }, starsBtn, techBtn));
   if (!ctx.touch) content.append(h("p", { class: "small" }, t("menu.keys")));
 
   // export

@@ -1,43 +1,36 @@
-// Colour tokens per star and mode (03 §3.2). Values used by CSS (custom properties) and the scene palette.
+// Colour tokens (plan 4.1 and 4.4). One warm black ground for every star; the star only tints the accent.
+// Values are used by CSS (custom properties), the scene palette and the contrast test.
 import type { Palette } from "../render/types.ts";
 
 export interface StarColour {
-  h: number;
+  /** accent used as a fill and in the scene (sun, Earth lights, flare) */
   accent: string;
+  /** accent as text on the dark ground (>= 4.5:1) */
   accentTextDark: string;
+  /** accent as text on paper (>= 4.5:1) */
   accentTextPaper: string;
-  /** text on accent fill: "dark" uses --bg, "light" uses a light ink */
-  onAccent: "dark" | "light";
 }
 
 export const STAR_COLOURS: Record<number, StarColour> = {
-  1: { h: 44, accent: "#f2b200", accentTextDark: "#f2b200", accentTextPaper: "#8c6700", onAccent: "dark" },
-  2: { h: 348, accent: "#d6143c", accentTextDark: "#ec3158", accentTextPaper: "#cf133a", onAccent: "light" },
-  3: { h: 28, accent: "#ff7a00", accentTextDark: "#ff7a00", accentTextPaper: "#ab5200", onAccent: "dark" },
-  4: { h: 166, accent: "#10b08b", accentTextDark: "#10b08b", accentTextPaper: "#0b7d62", onAccent: "dark" },
-  5: { h: 238, accent: "#2424ff", accentTextDark: "#6969ff", accentTextPaper: "#2424ff", onAccent: "light" },
-  6: { h: 262, accent: "#7a2cff", accentTextDark: "#9557ff", accentTextPaper: "#7a2cff", onAccent: "light" },
-  7: { h: 331, accent: "#ff2e93", accentTextDark: "#ff2e93", accentTextPaper: "#cf0064", onAccent: "dark" },
+  1: { accent: "#f2b200", accentTextDark: "#f2b200", accentTextPaper: "#7a5a00" },
+  2: { accent: "#d6143c", accentTextDark: "#ff4d6a", accentTextPaper: "#cf133a" },
+  3: { accent: "#ff7a00", accentTextDark: "#ff7a00", accentTextPaper: "#9a4a00" },
+  4: { accent: "#10b08b", accentTextDark: "#10b08b", accentTextPaper: "#0a7158" },
+  5: { accent: "#00a8dc", accentTextDark: "#00a8dc", accentTextPaper: "#006f94" },
+  6: { accent: "#2f9bff", accentTextDark: "#2f9bff", accentTextPaper: "#0a62b8" },
+  7: { accent: "#ff2e93", accentTextDark: "#ff2e93", accentTextPaper: "#cf0064" },
 };
 
-/** endless mode: the other 5 portfolio colours (purple, vermilion, lime, green, turquoise); text accents verified >= 4.5:1 */
+/** endless mode: vermilion, lime, green (no purple, no navy) */
 export const ENDLESS_COLOURS: StarColour[] = [
-  { h: 283, accent: "#b02be3", accentTextDark: "#ba46e7", accentTextPaper: "#a71ddc", onAccent: "light" },
-  { h: 10, accent: "#ee3a17", accentTextDark: "#ee3a17", accentTextPaper: "#c82d0f", onAccent: "dark" },
-  { h: 78, accent: "#9bd400", accentTextDark: "#9bd400", accentTextPaper: "#587800", onAccent: "dark" },
-  { h: 135, accent: "#1fb043", accentTextDark: "#1fb043", accentTextPaper: "#167c2f", onAccent: "dark" },
-  { h: 195, accent: "#00a8dc", accentTextDark: "#00a8dc", accentTextPaper: "#00759a", onAccent: "dark" },
+  { accent: "#ee3a17", accentTextDark: "#ee3a17", accentTextPaper: "#c02a0c" },
+  { accent: "#9bd400", accentTextDark: "#9bd400", accentTextPaper: "#4d6900" },
+  { accent: "#1fb043", accentTextDark: "#1fb043", accentTextPaper: "#12702a" },
 ];
 
-export function hsl(h: number, s: number, l: number): string {
-  s /= 100;
-  l /= 100;
-  const k = (n: number) => (n + h / 30) % 12;
-  const a = s * Math.min(l, 1 - l);
-  const f = (n: number) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
-  const hx = (x: number) => Math.round(x * 255).toString(16).padStart(2, "0");
-  return "#" + hx(f(0)) + hx(f(8)) + hx(f(4));
-}
+/** neutral colours, the same for all stars (plan 4.1 rule 4) */
+export const DARK = { bg: "#14120e", bg2: "#1d1a14", fg: "#efe8d6", muted: "#a39c8a", line: "#3a3428", ctlLine: "#7d7258" } as const;
+export const PAPER = { bg: "#efe9da", bg2: "#e6dfcd", fg: "#17140e", muted: "#5c5547", line: "#c4baa2", ctlLine: "#7f745c" } as const;
 
 export interface Tokens {
   bg: string;
@@ -50,27 +43,33 @@ export interface Tokens {
   accent: string;
   accentText: string;
   onAccent: string;
-  /** button fill for accent buttons (paper mode uses accent-text so the edge reaches 3:1) */
+  /** fill for the rare accent surfaces (goal reached); paper uses the darker text tone */
   accentFill: string;
 }
 
 export function tokens(c: StarColour, paper: boolean): Tokens {
-  const h = c.h;
-  const t = paper
-    ? { bg: hsl(h, 45, 94), bg2: hsl(h, 40, 90), fg: hsl(h, 50, 11), muted: hsl(h, 25, 34), line: hsl(h, 35, 68), ctlLine: hsl(h, 30, 41) }
-    : { bg: hsl(h, 34, 8), bg2: hsl(h, 30, 11), fg: hsl(h, 45, 90), muted: hsl(h, 18, 62), line: hsl(h, 22, 26), ctlLine: hsl(h, 20, 48) };
+  const n = paper ? PAPER : DARK;
   const accentText = paper ? c.accentTextPaper : c.accentTextDark;
   const accentFill = paper ? c.accentTextPaper : c.accent;
-  // text on the accent fill
-  let onAccent: string;
-  if (paper) onAccent = hsl(h, 45, 94);
-  else onAccent = c.onAccent === "dark" ? t.bg : "#ffffff";
-  return { ...t, accent: c.accent, accentText, onAccent, accentFill };
+  // text on the accent fill: whichever of ground and ink reads better
+  const onAccent = [n.bg, n.fg, "#ffffff"].reduce((a, b) => (contrast(b, accentFill) > contrast(a, accentFill) ? b : a));
+  return { ...n, accent: c.accent, accentText, onAccent, accentFill };
 }
 
 export function colourFor(look: number, endlessIndex: number | null): StarColour {
-  if (endlessIndex !== null) return ENDLESS_COLOURS[((endlessIndex % 5) + 5) % 5];
+  const k = ENDLESS_COLOURS.length;
+  if (endlessIndex !== null) return ENDLESS_COLOURS[((endlessIndex % k) + k) % k];
   return STAR_COLOURS[look] ?? STAR_COLOURS[1];
+}
+
+/** 1-bit raster tiles as SVG data URLs in a given colour. 2x2 = 50 %, 4x4 with 4 dots = 25 % (Bayer). */
+export function rasterUrl(colour: string, share: 50 | 25): string {
+  const c = encodeURIComponent(colour);
+  const svg =
+    share === 50
+      ? `<svg xmlns='http://www.w3.org/2000/svg' width='2' height='2' shape-rendering='crispEdges'><rect width='1' height='1' fill='${c}'/><rect x='1' y='1' width='1' height='1' fill='${c}'/></svg>`
+      : `<svg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'><rect width='1' height='1' fill='${c}'/><rect x='2' y='2' width='1' height='1' fill='${c}'/></svg>`;
+  return `url("data:image/svg+xml,${svg}")`;
 }
 
 export function applyTokens(el: HTMLElement, tk: Tokens): void {
@@ -85,18 +84,47 @@ export function applyTokens(el: HTMLElement, tk: Tokens): void {
   st.setProperty("--accent-text", tk.accentText);
   st.setProperty("--on-accent", tk.onAccent);
   st.setProperty("--accent-fill", tk.accentFill);
+  st.setProperty("--r50", rasterUrl(tk.fg, 50));
+  st.setProperty("--r25", rasterUrl(tk.fg, 25));
+  st.setProperty("--r50-muted", rasterUrl(tk.ctlLine, 50));
+  st.setProperty("--r50-acc", rasterUrl(tk.accent, 50));
+  // one raster dot = a whole number of device pixels (plan 4.1 rule 5)
+  const dpr = typeof devicePixelRatio === "number" && devicePixelRatio > 0 ? devicePixelRatio : 1;
+  st.setProperty("--rpx", Math.max(1, Math.round(dpr)) / dpr + "px");
 }
 
 export function scenePalette(tk: Tokens): Palette {
   return { bg: tk.bg, fg: tk.fg, accent: tk.accent };
 }
 
-// WCAG contrast (also used by tests)
+// ---------- colour maths (also used by tests) ----------
+function rgb(hex: string): [number, number, number] {
+  return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];
+}
+function lin(c: number): number {
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+}
 function lum(hex: string): number {
-  const v = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  const v = rgb(hex).map(lin);
   return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
 }
+/** WCAG contrast ratio */
 export function contrast(a: string, b: string): number {
   const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
   return (x + 0.05) / (y + 0.05);
+}
+/** CIELAB (D65) */
+export function lab(hex: string): [number, number, number] {
+  const [r, g, b] = rgb(hex).map(lin);
+  const X = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047;
+  const Y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const Z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883;
+  const f = (t: number) => (t > 216 / 24389 ? Math.cbrt(t) : (24389 / 27 * t + 16) / 116);
+  const fx = f(X), fy = f(Y), fz = f(Z);
+  return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+}
+/** colour distance ΔE (CIE76) */
+export function deltaE(a: string, b: string): number {
+  const p = lab(a), q = lab(b);
+  return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
 }

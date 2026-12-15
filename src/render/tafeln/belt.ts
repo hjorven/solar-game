@@ -3,7 +3,9 @@
 // own little cross with a flag (up to 40), ore tugs shuttling, first sails drifting sunwards.
 import { BufferGeometry, Float32BufferAttribute, LineSegments, Points, Vector3 } from "three";
 import { DETAIL, lineMaterial, pointsMaterial, type Globals } from "../shaders/materials.ts";
-import { Board, Body, dottedOrbit, rng, Star, starField, starStyle, type Disc, type FrameCtx } from "./common.ts";
+import { Board, Body, boxCorners, dottedOrbit, probePixel, projectRect, rng, Star, starField, starStyle, toPx, type Disc, type FrameCtx } from "./common.ts";
+import { ghostRect, paintBrackets, paintEarthMarker, paintGhost } from "../paint/boards.ts";
+import type { Rect } from "../paint/pixbuf.ts";
 
 const PLANETS = [
   { r: 0.62, size: 0.045, speed: 0.06 },
@@ -31,6 +33,8 @@ export class BeltBoard extends Board {
   constructor(g: Globals) {
     super(g);
     this.fit = 3.0;
+    this.ax = 0.5;
+    this.ay = 0.45;
     this.pitch = 0.78;
     this.yaw = 0.2;
     this.scene.add(starField(g, 400, 5200, 4));
@@ -202,4 +206,37 @@ export class BeltBoard extends Board {
     this.applyFlashes(t);
   }
   private lastLook = 0;
+  private ghost: Rect | null = null;
+
+  override focusPx(ctx: FrameCtx): Rect | null {
+    return projectRect(boxCorners(-FOUNDRY_R, FOUNDRY_R, -0.1, 0.15, -FOUNDRY_R, FOUNDRY_R), this.scene, ctx.camera, ctx.res);
+  }
+
+  override paint(ctx: FrameCtx): void {
+    const v = ctx.view;
+    const f = ctx.field;
+    const t = ctx.t;
+    this.bg.size(ctx.res.x, ctx.res.y);
+    this.fg.size(ctx.res.x, ctx.res.y);
+    // Earth as a point with its light display, drawn every frame (it moves)
+    const ep = toPx(this.planets[2].mesh.position, ctx.camera, ctx.res);
+    const ex = ep.x, ey = ctx.res.y - ep.y;
+    const ghost = v.ghost ?? null;
+    const key = [f.x, f.y, f.w, f.h, ghost, Math.round((v.ghostFill ?? 0) * 40), ghost ? Math.floor(t * 4) % 4 : 0].join(",");
+    if (key !== this.bg.key) {
+      this.bg.key = key;
+      this.bg.buf.clear();
+      this.ghost = ghost ? ghostRect(f, ghost, 0.86, 0.5) : null;
+      if (ghost && this.ghost) paintGhost(this.bg.buf, ghost, this.ghost, v.ghostFill ?? 0, t);
+      probePixel(this.bg);
+      this.bg.commit();
+    }
+    const b = this.fg.buf;
+    b.clear();
+    paintEarthMarker(b, ex, ey, v.earthLights ?? 0.3);
+    ctx.stats.earth = { cx: ex + 0.5, cy: ey + 0.5, r: 2.5 };
+    const hl = v.highlight ?? null;
+    if (hl === "ghost" && this.ghost) paintBrackets(b, this.ghost, t, v.reducedMotion);
+    this.fg.commit();
+  }
 }
