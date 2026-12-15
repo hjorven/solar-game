@@ -36,6 +36,8 @@ export function createRadio(onOpenLog: () => void) {
   let storyLine: ActiveLine | null = null;
   let titleUntil = 0;
   let idleText = "";
+  /** the standby note waits a moment, so a fresh game opens with Kiruna, not with a system note */
+  const standbyAt = performance.now() + 5000;
 
   const reduced = () => document.documentElement.classList.contains("reduced");
 
@@ -95,8 +97,9 @@ export function createRadio(onOpenLog: () => void) {
       toggle(el, "notice", !!s && s.kind === "notice");
       if (!shown) {
         // never an empty strip (e.g. after loading a save): standby note in muted ink
-        setText(tagEl, t("voice.sys"));
-        setText(txtEl, idleText || t("ui.radioStandby"));
+        const text = idleText || (now >= standbyAt ? t("ui.radioStandby") : "");
+        setText(tagEl, text ? t("voice.sys") : "");
+        setText(txtEl, text);
         caret.hidden = true;
         return;
       }
