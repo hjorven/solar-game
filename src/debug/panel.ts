@@ -89,5 +89,16 @@ export function mountDebug(api: DebugApi): void {
     });
   btn("hide", () => (box.style.display = "none"));
   document.body.append(box);
-  (window as unknown as { __debug: unknown }).__debug = { fastForward, api };
+  /** one decision of the test player without advancing time (for time-warp play tests with the story running) */
+  const playerStep = () => {
+    const s = api.get();
+    noteInput(s);
+    if (flareVisible(s)) catchFlare(s);
+    if (s.rep && !s.finalAct) {
+      setDial(s, speedDial(s));
+      if (s.swarms.length > 1) setCompanionDial(s, 0.25);
+    }
+    runShop(s, "player");
+  };
+  (window as unknown as { __debug: unknown }).__debug = { fastForward, api, playerStep };
 }

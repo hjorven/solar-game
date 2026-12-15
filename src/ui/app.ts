@@ -226,7 +226,8 @@ export function createUI(ctx: Ctx, root: HTMLElement, hooks: Hooks): UI & StoryU
       }
       return { x: p.side!.x, y: p.hud.y + p.hud.h, w: p.side!.w, h: v.h - p.hud.y - p.hud.h - Math.max(0, v.sab) };
     }
-    return p.list;
+    // tablet and PC: the list beside the scene appears with the dock (plan 2.3), not before unfolding
+    return out().unlocks.has("dock") || ctx.tab === "log" ? p.list : null;
   }
 
   function relayout() {
@@ -453,6 +454,11 @@ export function createUI(ctx: Ctx, root: HTMLElement, hooks: Hooks): UI & StoryU
     // stamps
     if (prevUnlocks) for (const k of STAMP_UNLOCKS) if (u.has(k) && !prevUnlocks.has(k)) goalRow.stamp(t("stamp.approved"));
     if (prevUnlocks && u.has("more") !== prevUnlocks.has("more")) dock.setSlots(plan.dockSlots, plan.more, u.has("more"));
+    if (prevUnlocks && u.has("dock") !== prevUnlocks.has("dock") && plan.list) {
+      prevUnlocks = u;
+      relayout();
+      return;
+    }
     prevUnlocks = u;
     const lid = o.line?.id ?? "";
     if (lid && lid !== lastLineId) {

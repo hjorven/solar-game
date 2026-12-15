@@ -266,8 +266,9 @@ function travel(card?: CardId): void {
   ui.rebuildAll();
   ctx.scene.event({ type: "phaseChanged", phase: ns.phase as 1 });
   saveNow();
-  // export reminder after every star (iOS deletes storage after 7 days without a visit)
-  ui.setBand("export", t("sys.exportReminder"), { label: t("menu.export"), run: () => menu() });
+  // export reminder after every star (iOS deletes storage after 7 days without a visit). Not at the very start
+  // of the new star: the band sits over the dock, and the first minutes there are for building (play test)
+  setTimeout(() => ui.setBand("export", t("sys.exportReminder"), { label: t("menu.export"), run: () => menu() }), 180_000);
 }
 
 // ---------- input bookkeeping ----------
@@ -418,7 +419,8 @@ function start(): void {
   if (hadSave && savedAt > 0 && clockRunning()) {
     const away = (Date.now() - savedAt) / 1000;
     if (away >= 60) beginAbsence(away);
-    else if (away > 0) startOffline(ctx.s, away).runAll();
+    // a quick reload is not an absence: tick normally (an offline step would drop a visible flare)
+    else if (away > 0) stepper.advance(ctx.s, away * 1000, Math.ceil(away * 20) + 50);
   }
   drainEvents(ctx.s);
   lastFrame = performance.now();

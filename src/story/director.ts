@@ -95,6 +95,8 @@ interface Pend {
   dueMs: number | null;
   /** loaded from a save or carried over a star change: re-timed at the next run start */
   retime: boolean;
+  /** came from a save or from the previous star (checked again before it is shown) */
+  carried?: boolean;
 }
 
 /** what a shown line needs to be rendered again in any language */
@@ -226,7 +228,7 @@ class Director implements StoryDirector {
     this.logBook = new LogBook(st?.log ?? []);
     this.skipIntro = st?.skipIntro ?? false;
     this.orders = st?.orders ?? [];
-    this.pending = (st?.pending ?? []).filter((p) => p.line === CREDITS_MARK || lineById(p.line) || p.line.startsWith("hint.")).map((p) => ({ line: p.line, dueRunT: p.dueRunT, dueMs: null, retime: true }));
+    this.pending = (st?.pending ?? []).filter((p) => p.line === CREDITS_MARK || lineById(p.line) || p.line.startsWith("hint.")).map((p) => ({ line: p.line, dueRunT: p.dueRunT, dueMs: null, retime: true, carried: true }));
     for (const p of this.pending) this.inFlight.add(p.line);
     for (const l of LINES) {
       if (l.trigger.kind !== "after") continue;
@@ -289,9 +291,12 @@ class Director implements StoryDirector {
 
   newRun(): void {
     // waiting lines of the old run survive as pending (re-timed), per-run lines do not
-    for (const w of this.queue.waiting) if (w.id !== "back" && !PER_RUN.has(w.id)) this.pending.push({ line: w.id, dueRunT: 0, dueMs: null, retime: true });
+    for (const w of this.queue.waiting) if (w.id !== "back" && !PER_RUN.has(w.id)) this.pending.push({ line: w.id, dueRunT: 0, dueMs: null, retime: true, carried: true });
     this.pending = this.pending.filter((p) => !PER_RUN.has(p.line) && p.line !== CREDITS_MARK);
-    for (const p of this.pending) p.retime = true;
+    for (const p of this.pending) {
+      p.retime = true;
+      p.carried = true;
+    }
     this.queue.clear();
     this.inFlight = new Set(this.pending.map((p) => p.line));
     this.flags.clear();
@@ -379,7 +384,12 @@ class Director implements StoryDirector {
         }
         const l = lineById(p.line);
         if (l) {
-          if (!this.seen.has(l.id) && !this.runSeen.has(l.id)) this.fire(l, s, nowMs, true);
+          if (this.seen.has(l.id) || this.runSeen.has(l.id)) continue;
+          // carried over from another star (integration play test: "Ring three" and the dial line came in
+          // phase 1 to 3 of star 2): star-1 lines go to the log; system lines wait until they fit again
+          if (p.carried && l.star !== undefined && l.star !== s.starN) this.toLog(l.id, s, nowMs, false);
+          else if (p.carried && l.trigger.kind !== "after" && l.trigger.kind !== "away" && !this.holds(l, s, events, nowMs, unfolded)) continue;
+          else this.fire(l, s, nowMs, true);
         } else if (p.line.startsWith("hint.") && !this.seen.has(p.line)) this.enqueue(p.line, 3, nowMs);
       }
     }

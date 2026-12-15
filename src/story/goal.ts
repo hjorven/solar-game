@@ -79,7 +79,9 @@ export function computeGoal(s: GameState, c: GoalCtx): GoalView {
     // the next mark in between, when it is close (power within a factor 3) and the project is far
     const ni = nextMarkIndex(s.m.P);
     // (an unknown time, NaN or Infinity, counts as far)
-    if (ni < MARKS.length && s.m.P * 3 >= MARKS[ni].w && !(g.seconds <= 120) && s.phase >= 2) return markGoal(s, lang);
+    // without a known time ("—" in the goal row) a mark up to 30 times away is the better target (play test)
+    const reach = Number.isFinite(g.seconds) ? 3 : 30;
+    if (ni < MARKS.length && s.m.P * reach >= MARKS[ni].w && !(g.seconds <= 120) && s.phase >= 2) return markGoal(s, lang);
     const prog = Math.min(cE > 0 ? s.E / cE : 1, g.costM > 0 ? s.M / g.costM : 1);
     return {
       kind: "project",
