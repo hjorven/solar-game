@@ -29,6 +29,8 @@ interface Item {
 function openItems(ctx: Ctx): Item[] {
   const s = ctx.s;
   const out: Item[] = [];
+  // in the Final Act nothing bought changes the outcome any more (UI review 22)
+  if (s.finalAct || s.done) return out;
   const p = currentProject(s);
   if (p) {
     const def = PROJECTS.find((x) => x.id === p)!;
@@ -57,8 +59,8 @@ export function createProjects(ctx: Ctx) {
   const done = h("details", { class: "done" }, doneSum, doneList);
   const empty = h("p", { class: "small" }, t("proj.none"));
   const el = h("section", { class: "panel", id: "p-projects", "aria-label": t("proj.title") }, h("div", { class: "panel-head" }, title, count), rowsEl, empty, done);
-  let key = "";
-  let refs: { it: Item; row: HTMLElement; btn: HTMLButtonElement; q: HTMLElement; c: HTMLElement; c2: HTMLElement; tag: HTMLElement; qb?: HTMLButtonElement; sub: HTMLElement }[] = [];
+  let key: string | null = null;
+  let refs: { it: Item; row: HTMLElement; btn: HTMLButtonElement; q: HTMLElement; c: HTMLElement; c2: HTMLElement; tag: HTMLElement; qb?: HTMLButtonElement; sub: HTMLElement; why: HTMLElement }[] = [];
   let doneKey = "";
 
   function name(id: string) {
@@ -98,9 +100,10 @@ export function createProjects(ctx: Ctx) {
           ctx.rerender();
         }
       });
-      const row = h("div", { class: "row proj-row", "data-id": it.id }, h("div", { class: "info" }, h("div", { class: "name" }, name(it.id), tag), sub), actions);
+      const why = h("div", { class: "blocked" });
+      const row = h("div", { class: "row proj-row", "data-id": it.id }, h("div", { class: "info" }, h("div", { class: "name" }, name(it.id), tag), sub, why), actions);
       rowsEl.append(row);
-      refs.push({ it, row, btn, q, c, c2, tag, qb, sub });
+      refs.push({ it, row, btn, q, c, c2, tag, qb, sub, why });
     }
   }
 
@@ -121,10 +124,18 @@ export function createProjects(ctx: Ctx) {
       const ok = !blocked && s.E >= costE && s.M >= it.costM;
       toggle(r.btn, "off", !ok);
       r.btn.disabled = blocked;
-      setText(r.q, blocked ? t("goal.needs", { x: t("u." + it.blockedBy) }) : ok ? t("proj.buy") : waitText(waitFor(s, costE, it.costM)));
+      // the reason a project is locked sits under its name, not inside the narrow button (UI review 6)
+      const whyTxt = blocked ? t("goal.needs", { x: t("u." + it.blockedBy) }) : "";
+      setText(r.why, whyTxt);
+      r.why.hidden = !blocked;
+      const wait = waitText(waitFor(s, costE, it.costM));
+      setText(r.q, blocked ? "—" : ok ? t("proj.buy") : wait);
       setText(r.c, energy(costE));
       setText(r.c2, it.costM > 0 ? mass(it.costM) : "");
       r.c2.hidden = it.costM <= 0;
+      const costTxt = energy(costE) + (it.costM > 0 ? ", " + mass(it.costM) : "");
+      setAttr(r.btn, "aria-label", blocked ? t("proj.ariaBlocked", { name: name(it.id), why: whyTxt }) : ok ? t("proj.ariaBuy", { name: name(it.id), cost: costTxt }) : t("proj.ariaWait", { name: name(it.id), t: wait, cost: costTxt }));
+      setAttr(r.btn, "aria-disabled", String(!ok));
       r.tag.hidden = s.queued !== it.id;
       if (r.qb) {
         setAttr(r.qb, "aria-pressed", String(s.queued === it.id));
@@ -145,9 +156,18 @@ export function createProjects(ctx: Ctx) {
   return {
     el,
     update,
+    /** any open project or upgrade affordable right now (marker on the Projects tab) */
+    affordable(): boolean {
+      const s = ctx.s;
+      return openItems(ctx).some((it) => {
+        if (it.blockedBy && !s.owned.includes(it.blockedBy)) return false;
+        const cE = it.kind === "upgrade" ? upgradeCost(s, UPGRADE[it.id]) : it.costE;
+        return s.E >= cE && s.M >= it.costM;
+      });
+    },
     relabel() {
       setText(title, t("proj.title"));
-      key = "";
+      key = null;
       doneKey = "";
       setText(empty, t("proj.none"));
       update();

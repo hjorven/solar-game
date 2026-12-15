@@ -95,15 +95,33 @@ export function openMenu(ctx: Ctx, actions: { onImport: (s: GameState) => void; 
     const f = file.files?.[0];
     if (f) imp.value = (await f.text()).trim();
   });
+  const where = (x: GameState) => (x.phase >= 5 ? t("save.whereRing", { n: x.starN || "∞", r: Math.min(12, x.swarms[0].closed + 1) }) : t("save.where", { n: x.starN || "∞", p: x.phase }));
+  const confirmBox = h("div", { class: "band" });
+  confirmBox.hidden = true;
   load.addEventListener("click", async () => {
+    let r: Awaited<ReturnType<typeof importText>>;
     try {
-      const r = await importText(imp.value.trim());
-      actions.onImport(r.state);
-      setText(impMsg, t("menu.importOk"));
-      m.close();
+      r = await importText(imp.value.trim());
     } catch {
       setText(impMsg, t("menu.importBad"));
+      return;
     }
+    const done = () => {
+      actions.onImport(r.state);
+      m.close();
+      ctx.toast(t("menu.importOk"));
+    };
+    // a running game with progress: ask first and compare both states (UI review 14)
+    const cur = ctx.s;
+    if (cur.meta.starsDone === 0 && cur.phase === 1 && cur.run.purchases < 5) return done();
+    confirmBox.replaceChildren();
+    const yes = h("button", { type: "button", class: "btn primary" }, t("menu.importYes"));
+    const no = h("button", { type: "button", class: "btn" }, t("menu.importNo"));
+    yes.addEventListener("click", done);
+    no.addEventListener("click", () => (confirmBox.hidden = true));
+    confirmBox.append(h("p", null, t("menu.importConfirm", { cur: where(cur), imp: where(r.state) })), h("div", { class: "btn-row" }, yes, no));
+    confirmBox.hidden = false;
+    yes.focus();
   });
   // reset with two confirmations + typing RESET
   const reset = h("button", { type: "button", class: "btn" }, t("menu.reset"));
@@ -140,6 +158,7 @@ export function openMenu(ctx: Ctx, actions: { onImport: (s: GameState) => void; 
     file,
     h("div", { class: "btn-row" }, fileBtn, load),
     impMsg,
+    confirmBox,
     h("div", { class: "btn-row", style: "margin-top:20px" }, reset),
     resetBox,
     h("p", { class: "small", style: "margin-top:20px" }, t("menu.about")),

@@ -17,9 +17,14 @@ const devices = [
   { name: "tablet-quer", width: 1180, height: 820, touch: true },
   { name: "tablet-hoch", width: 820, height: 1180, touch: true },
   { name: "phone", width: 390, height: 844, touch: true },
+  { name: "iphone-safari", width: 390, height: 664, touch: true },
+  { name: "android-klein", width: 360, height: 640, touch: true },
+  { name: "laptop", width: 1280, height: 720 },
+  { name: "handy-quer", width: 844, height: 390, touch: true },
 ];
 
 const states = [
+  { name: "start", run: "s.t > 3", tab: "build" },
   { name: "p1", run: "s.gen.cell >= 6 || s.t > 90", tab: "build" },
   { name: "p3", run: "s.phase >= 3", tab: "build" },
   { name: "p5-rings", run: "s.swarms[0].closed >= 6", tab: "swarm" },

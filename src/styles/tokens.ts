@@ -45,6 +45,8 @@ export interface Tokens {
   fg: string;
   muted: string;
   line: string;
+  /** borders of controls (buttons, inputs): >= 3:1 against --bg (WCAG 1.4.11) */
+  ctlLine: string;
   accent: string;
   accentText: string;
   onAccent: string;
@@ -55,8 +57,8 @@ export interface Tokens {
 export function tokens(c: StarColour, paper: boolean): Tokens {
   const h = c.h;
   const t = paper
-    ? { bg: hsl(h, 45, 94), bg2: hsl(h, 40, 90), fg: hsl(h, 50, 11), muted: hsl(h, 25, 34), line: hsl(h, 35, 68) }
-    : { bg: hsl(h, 34, 8), bg2: hsl(h, 30, 11), fg: hsl(h, 45, 90), muted: hsl(h, 18, 62), line: hsl(h, 22, 26) };
+    ? { bg: hsl(h, 45, 94), bg2: hsl(h, 40, 90), fg: hsl(h, 50, 11), muted: hsl(h, 25, 34), line: hsl(h, 35, 68), ctlLine: hsl(h, 30, 41) }
+    : { bg: hsl(h, 34, 8), bg2: hsl(h, 30, 11), fg: hsl(h, 45, 90), muted: hsl(h, 18, 62), line: hsl(h, 22, 26), ctlLine: hsl(h, 20, 48) };
   const accentText = paper ? c.accentTextPaper : c.accentTextDark;
   const accentFill = paper ? c.accentTextPaper : c.accent;
   // text on the accent fill
@@ -78,6 +80,7 @@ export function applyTokens(el: HTMLElement, tk: Tokens): void {
   st.setProperty("--fg", tk.fg);
   st.setProperty("--muted", tk.muted);
   st.setProperty("--line", tk.line);
+  st.setProperty("--ctl-line", tk.ctlLine);
   st.setProperty("--accent", tk.accent);
   st.setProperty("--accent-text", tk.accentText);
   st.setProperty("--on-accent", tk.onAccent);

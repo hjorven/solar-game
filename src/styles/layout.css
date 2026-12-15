@@ -38,6 +38,23 @@
 #app.lay-phoneq .scene-area { border-left: 0; border-right: 0; }
 
 /* dimming during phase change and the final act */
-#app.dim-ui .hud, #app.dim-ui .col-left, #app.dim-ui .col-right, #app.dim-ui .sheet { opacity: 0.5; transition: opacity 0.6s; }
-#app.dim-final .col-left, #app.dim-final .col-right, #app.dim-final .sheet, #app.dim-final .hud { opacity: 0.55; transition: opacity 2s; }
-#app.dim-final .col-right:focus-within, #app.dim-final .sheet:focus-within { opacity: 1; }
+#app.dim-ui .col-left, #app.dim-ui .col-right, #app.dim-ui .sheet-body { opacity: 0.5; transition: opacity 0.6s; }
+/* final act: only the lists step back; HUD, goal, ring bar and the dial stay at full contrast (WCAG 4.5:1) */
+#app.dim-final #p-build, #app.dim-final #p-projects { opacity: 0.6; transition: opacity 2s; }
+#app.dim-final #p-build:focus-within, #app.dim-final #p-projects:focus-within { opacity: 1; }
+
+/* small phones (03 §5.1, UI review 4): at least three build rows visible */
+@media (max-height: 720px) {
+  #app.lay-phone { --hud-h: 44px; }
+  #app.lay-phone .stat .v { font-size: 16px; margin-top: 2px; }
+  #app.lay-phone .tabs button { min-height: 48px; }
+}
+/* tablet portrait: keep lists readable, not 820 px wide rows */
+@media (min-width: 700px) {
+  #app.lay-phone .sheet-body > .panel { max-width: 600px; margin: 0 auto; }
+}
+@media (max-height: 720px) {
+  #app.lay-phone .goal .then { display: none; }
+  #app.lay-phone .goal { padding: 6px 10px 8px; }
+  #app.lay-phone .goal .detail { margin-top: 2px; }
+}

@@ -5,7 +5,7 @@
 @font-face { font-family: "Inter Tight"; src: url("/fonts/inter-tight-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 
 :root {
-  --bg: #191409; --bg2: #201a0e; --fg: #f1e9d6; --muted: #a79f8e; --line: #3f3726;
+  --bg: #191409; --bg2: #201a0e; --fg: #f1e9d6; --muted: #a79f8e; --line: #3f3726; --ctl-line: #7d7258;
   --accent: #f2b200; --accent-text: #f2b200; --on-accent: #191409; --accent-fill: #f2b200;
   --serif: "Instrument Serif", Georgia, serif;
   --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
@@ -22,6 +22,7 @@
 :root.touch { --hit: 48px; }
 
 *, *::before, *::after { box-sizing: border-box; }
+html { -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--bg); color: var(--fg); }
 body { font: 15px/1.4 var(--sans); -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 button, input, select, textarea { font: inherit; color: inherit; }
@@ -34,5 +35,6 @@ button { touch-action: manipulation; cursor: pointer; }
 .sr { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 :focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 [hidden] { display: none !important; }
-.game-surface { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.game-surface, .game-surface canvas { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.game-surface canvas { -webkit-user-drag: none; }
 .game-surface input, .game-surface textarea { user-select: text; -webkit-user-select: text; }

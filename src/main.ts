@@ -316,9 +316,10 @@ function start(): void {
   lastFrame = performance.now();
   ui.rebuildAll();
   // iOS: storage is deleted after 7 days without a visit; Home Screen apps have their own storage
-  if (isIOS && !standalone && !local.iosHintShown) {
+  // Never in the very first session (no pop-ups while learning, UI review 1): only on a later visit, from phase 2 on.
+  if (isIOS && !standalone && !local.iosHintShown && hadSave) {
     setTimeout(() => {
-      if (ctx.s.meta.totals.playTime < 120) return;
+      if (ctx.s.meta.totals.playTime < 600 || (ctx.s.phase < 2 && ctx.s.meta.starsDone === 0)) return;
       local.iosHintShown = true;
       saveLocal(local);
       ui.setBand("ios", t("sys.iosHint"), {
@@ -334,7 +335,7 @@ function start(): void {
           }
         },
       });
-    }, 180_000);
+    }, 30_000);
   }
   const fiveDays = 5 * 86400_000;
   if (hadSave && Date.now() - local.firstSeen > fiveDays && Date.now() - local.lastExport > fiveDays)

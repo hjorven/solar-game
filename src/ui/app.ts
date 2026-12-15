@@ -13,6 +13,9 @@ import {
   POWER_MARKS,
   totalCoverage,
   UPGRADE,
+  UPGRADES_EARLY,
+  buildingCost,
+  upgradeCost,
   type GameEvent,
 } from "../core/index.ts";
 import { t, lang, type Lang } from "../i18n/i18n.ts";
@@ -26,7 +29,7 @@ import { createProjects } from "./projects.ts";
 import { createDial } from "./dial.ts";
 import { createStars, sampleHistory } from "./stars.ts";
 import { hideInfo } from "./infoCard.ts";
-import { waitFor, waitText } from "./buildList.ts";
+import { waitText } from "./buildList.ts";
 
 const ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
 const SCALE = ["1 m", "10,000 km", "100,000 km", "1 AU", "0.1 AU"];
@@ -147,7 +150,8 @@ export function createUI(ctx: Ctx, root: HTMLElement, hooks: { openMenu: () => v
   const goalBar = h("i");
   const goalHint = h("div", { class: "hint", "aria-live": "polite" });
   const goalCap = h("div", { class: "caps" });
-  const goalEl = h("button", { type: "button", class: "goal" }, goalCap, goalTitle, goalDetail, h("div", { class: "prog" }, goalBar), goalHint);
+  const goalThen = h("div", { class: "then" });
+  const goalEl = h("button", { type: "button", class: "goal" }, goalCap, goalTitle, goalDetail, goalThen, h("div", { class: "prog" }, goalBar), goalHint);
   const flareBtn = h("button", { type: "button", class: "flare-chip" });
   flareBtn.hidden = true;
   flareBtn.addEventListener("click", () => {
@@ -200,11 +204,12 @@ export function createUI(ctx: Ctx, root: HTMLElement, hooks: { openMenu: () => v
   const sheet = h("div", { class: "sheet" }, handle, sheetBody, tabs);
   const live = h("div", { class: "sr", "aria-live": "polite" });
   const liveAssert = h("div", { class: "sr", "aria-live": "assertive" });
-  const bands = h("div");
+  const bands = h("div", { class: "bands" });
   root.append(hud, sceneArea, colLeft, colRight, sheet, live, liveAssert, bands);
 
   // ---------- sheet handle (phone): drag, three snap points ----------
-  const SNAPS = [0.25, 0.42, 0.7];
+  // three snap points of the scene height; small phones start with a smaller scene (UI review 4)
+  const SNAPS = innerHeight < 720 ? [0.2, 0.3, 0.7] : [0.25, 0.42, 0.7];
   let snap = 1;
   root.style.setProperty("--scene-h", SNAPS[snap] * 100 + "%");
   handle.addEventListener("pointerdown", (e) => {
@@ -269,9 +274,14 @@ export function createUI(ctx: Ctx, root: HTMLElement, hooks: { openMenu: () => v
     }
     if (L === "pc") {
       colLeft.append(build.el);
-      if (ctx.s.phase >= 5) colRight.append(dial.el);
-      else dial.el.remove();
-      colRight.append(projects.el);
+      if (ctx.s.phase >= 5) {
+        // phase 5: the build list is folded, so the projects move under it; the dial gets the right column
+        colRight.append(dial.el);
+        colLeft.append(projects.el);
+      } else {
+        dial.el.remove();
+        colRight.append(projects.el);
+      }
       if (stars.el.parentElement === sheetBody) stars.el.remove();
       clear(sheetBody);
     } else {
@@ -306,35 +316,92 @@ export function createUI(ctx: Ctx, root: HTMLElement, hooks: { openMenu: () => v
   // ---------- goal plaque ----------
   let hintText = "";
   let hintUntil = 0;
+  const s0 = () => ctx.s;
   goalEl.addEventListener("click", () => {
     const g = goal(ctx.s);
     if (g.kind === "travel") openPrestige();
     else if (g.kind === "project") {
-      if (ctx.layout !== "pc") ctx.setTab("projects");
-      projects.focusRow(g.needs ?? g.id);
+      if (ctx.layout !== "pc") ctx.setTab(s0().phase === 1 && s0().run.purchases === 0 ? "build" : "projects");
+      projects.focusRow(goalEl.dataset.target ?? g.needs ?? g.id);
     } else if (ctx.layout !== "pc") ctx.setTab("swarm");
     else dial.focus();
   });
+
+  // Wait times for goals use the gross income (what you would have if you saved from now), smoothed,
+  // so own purchases do not make the time jump (UI review 3).
+  const goalWait: Record<string, number> = {};
+  function grossWait(id: string, costE: number, costM: number): number {
+    const s = ctx.s;
+    const P = Math.max(s.m.P, 1e-9);
+    const mr = s.m.massRate;
+    const tE = costE <= s.E ? 0 : (costE - s.E) / P;
+    const tM = costM <= s.M ? 0 : mr > 0 ? (costM - s.M) / mr : Infinity;
+    const raw = Math.max(tE, tM);
+    const prev = goalWait[id];
+    if (!Number.isFinite(raw) || prev === undefined || !Number.isFinite(prev) || raw <= 0) return (goalWait[id] = raw);
+    // exponential smoothing at 10 Hz, never further from the raw value than a factor of 1.5
+    const v = prev + (raw - prev) * 0.15;
+    return (goalWait[id] = Math.min(raw * 1.5, Math.max(raw / 1.5, v)));
+  }
+  /** shown fill of the bar: follows savings, but eases back down instead of jumping */
+  let barShown = 0;
+  let barKey = "";
+  function setBar(key: string, p: number) {
+    p = Math.max(0, Math.min(1, p));
+    if (key !== barKey) {
+      barKey = key;
+      barShown = p;
+    } else barShown = p >= barShown ? p : barShown + (p - barShown) * 0.08;
+    goalBar.style.width = barShown * 100 + "%";
+  }
 
   function updateGoal() {
     const s = ctx.s;
     const g = goal(s);
     setText(goalCap, t("goal.next"));
-    let title = "", detail = "", p = 0, tag = false;
+    let title = "", detail = "", then = "", p = 0, tag = false, key: string = g.kind;
     if (g.kind === "project") {
-      title = t("p." + g.id);
-      tag = g.queued;
-      if (g.needs) {
-        detail = t("goal.needs", { x: t("u." + g.needs) });
-        p = Math.min(1, s.E / (g.costE + (UPGRADE[g.needs]?.costE ?? 0)));
+      if (s.phase === 1 && s.run.purchases === 0) {
+        // very first goal: one Solar Cell, a few seconds away
+        const c = buildingCost(s, "cell", 1);
+        title = t("goal.first");
+        detail = `${t("goal.of", { have: energy(Math.min(s.E, c.E)), need: energy(c.E) })} · ${t("goal.tapFirst")}`;
+        then = t("goal.then", { x: t("p." + g.id) });
+        p = s.E / c.E;
+        key = "first";
+      } else if (g.needs) {
+        // a locked project: its prerequisite becomes the goal (UI review 11)
+        const u = UPGRADE[g.needs];
+        const cE = upgradeCost(s, u);
+        title = t("goal.needsFor", { x: t("u." + g.needs), y: t("p." + g.id) });
+        detail = `${t("goal.of", { have: energy(Math.min(s.E, cE)), need: energy(cE) })} · ${waitText(grossWait(g.needs, cE, 0))}`;
+        p = s.E / cE;
+        key = "needs" + g.needs;
       } else {
-        const parts: string[] = [];
-        if (g.costM > 0) parts.push(t("goal.of", { have: mass(Math.min(s.M, g.costM)), need: mass(g.costM) }));
-        parts.push(t("goal.of", { have: energy(Math.min(s.E, g.costE)), need: energy(g.costE) }));
-        parts.push(waitText(Number.isFinite(g.seconds) ? g.seconds : waitFor(s, g.costE, g.costM)));
-        detail = parts.join(" · ");
-        p = Math.min(s.E / g.costE, g.costM > 0 ? s.M / g.costM : 1);
+        const projWait = grossWait(g.id, g.costE, g.costM);
+        // a nearer step first, if the phase project is still far away (UI review 3, research: "first goal very close")
+        const sub = projWait > 120 ? UPGRADES_EARLY.filter((u) => u.phase <= s.phase && !s.owned.includes(u.id) && u.costE < g.costE).sort((a, b) => a.costE - b.costE)[0] : undefined;
+        if (sub) {
+          const cE = upgradeCost(s, sub);
+          title = t("u." + sub.id);
+          detail = `${t("goal.of", { have: energy(Math.min(s.E, cE)), need: energy(cE) })} · ${waitText(grossWait(sub.id, cE, 0))}`;
+          then = t("goal.then", { x: `${t("p." + g.id)} · ${waitText(projWait)}` });
+          p = s.E / cE;
+          key = "sub" + sub.id;
+          goalEl.dataset.target = sub.id;
+        } else {
+          title = t("p." + g.id);
+          tag = g.queued;
+          const parts: string[] = [];
+          if (g.costM > 0) parts.push(t("goal.of", { have: mass(Math.min(s.M, g.costM)), need: mass(g.costM) }));
+          parts.push(t("goal.of", { have: energy(Math.min(s.E, g.costE)), need: energy(g.costE) }));
+          parts.push(waitText(projWait));
+          detail = parts.join(" · ");
+          p = Math.min(s.E / g.costE, g.costM > 0 ? s.M / g.costM : 1);
+          key = "proj" + g.id;
+        }
       }
+      if (!key.startsWith("sub")) delete goalEl.dataset.target;
     } else if (g.kind === "ring") {
       if (g.ring === 0) title = t("goal.ringUnknown", { n: 12 });
       else if (g.settling) title = t("goal.ringSettling", { n: g.ring });
@@ -344,6 +411,7 @@ export function createUI(ctx: Ctx, root: HTMLElement, hooks: { openMenu: () => v
       else if (s.swarms.every((w) => w.closed >= 11) && !s.finalAct) detail = t("hint.ring11");
       else detail = `${t("hud.ringOf", { n: Math.min(12, s.swarms[0].closed + 1) })} · ${t("hud.coverage")} ${coverageStr(totalCoverage(s))}`;
       p = g.fill;
+      key = "ring" + g.ring;
     } else if (g.kind === "finalAct") {
       title = t("goal.finalAct", { p: pct(g.coverage, 1) });
       detail = waitText(g.seconds);
@@ -359,7 +427,9 @@ export function createUI(ctx: Ctx, root: HTMLElement, hooks: { openMenu: () => v
       if (tag) goalTitle.append(h("span", { class: "tag" }, t("goal.queued")));
     }
     setText(goalDetail, detail);
-    goalBar.style.width = Math.max(0, Math.min(1, p)) * 100 + "%";
+    setText(goalThen, then);
+    goalThen.hidden = !then;
+    setBar(key, p);
     const showHint = hintText && performance.now() < hintUntil;
     goalHint.hidden = !showHint;
     if (showHint) setText(goalHint, hintText);
@@ -392,10 +462,10 @@ export function createUI(ctx: Ctx, root: HTMLElement, hooks: { openMenu: () => v
     stat("energy", t("hud.energy"), phone && p5 ? null : siParts(soft("E", s.E), "J"));
     stat("power", t("hud.power"), siParts(soft("P", P), "W"));
     stat("mass", t("hud.mass"), !phone && s.phase >= 3 ? massParts(soft("M", s.M)) : null);
-    stat("factories", t("hud.factories"), !phone && s.phase >= 4 ? (s.F < 1e6 ? [int(s.F), ""] : siParts(s.F, "")) : null);
+    stat("factories", t("hud.factories"), !phone && s.phase >= 4 ? (s.F < 1e4 ? [int(s.F), ""] : siParts(s.F, "")) : null);
     stat("coverage", t("hud.coverage"), p5 ? covParts : null);
     const last = POWER_MARKS.filter((m) => s.marks.includes(m.id)).pop();
-    setText(mark, last ? t("hud.milestone", { mark: t("mark." + last.id) + " · " + fmtW(last.w) }) : "");
+    setText(mark, last ? t("hud.milestone", { mark: fmtW(last.w) + " · " + t("mark." + last.id) }) : "");
     for (const l of ["en", "de"] as Lang[]) setAttr(langBtns[l], "aria-pressed", String(lang() === l));
     setText(sndBtn, ctx.settings.muted ? "♪̸" : "♪");
     setAttr(sndBtn, "aria-label", t("hud.sound") + ": " + (ctx.settings.muted ? t("menu.off") : t("menu.on")));
@@ -575,7 +645,7 @@ export function createUI(ctx: Ctx, root: HTMLElement, hooks: { openMenu: () => v
         h("div", null, h("h3", null, t("prestige.gain")), gainList),
       ),
       cardsBox,
-      h("div", { class: "btn-row" }, travel, later),
+      h("div", { class: "btn-row sticky" }, travel, later),
     );
     prestigeModal = openModal(content, { wide: true, label: t("prestige.title"), onClose: () => (prestigeModal = null) });
     setTimeout(() => (travel.disabled = false), 1500);
@@ -717,10 +787,12 @@ export function createUI(ctx: Ctx, root: HTMLElement, hooks: { openMenu: () => v
         break;
       case "Equal":
       case "NumpadAdd":
+      case "BracketRight": // "+" on German keyboards
         ctx.scene.zoomBy(1.25);
         break;
       case "Minus":
       case "NumpadSubtract":
+      case "Slash": // "-" on German keyboards
         ctx.scene.zoomBy(0.8);
         break;
       case "Escape":
@@ -735,6 +807,9 @@ export function createUI(ctx: Ctx, root: HTMLElement, hooks: { openMenu: () => v
         }
         break;
       default:
+        // other layouts: fall back to the produced character for zoom only
+        if (e.key === "+") ctx.scene.zoomBy(1.25);
+        else if (e.key === "-") ctx.scene.zoomBy(0.8);
         return;
     }
   }
@@ -778,6 +853,11 @@ export function createUI(ctx: Ctx, root: HTMLElement, hooks: { openMenu: () => v
       }
     }
     if (placedKey === "") layout();
+    const pmk = tabBtns.projects.querySelector(".mk");
+    const ready = ctx.layout !== "pc" && ctx.tab !== "projects" && projects.affordable();
+    if (ready && !pmk) tabBtns.projects.append(h("i", { class: "mk ready", "aria-hidden": "true" }));
+    if (!ready && pmk) pmk.remove();
+    setAttr(tabBtns.projects, "aria-description", ready ? t("tab.ready") : "");
     const mk = tabBtns.stars.querySelector(".mk");
     if (s.done && !mk) tabBtns.stars.append(h("i", { class: "mk", "aria-hidden": "true" }));
     if (!s.done && mk) mk.remove();
@@ -790,11 +870,30 @@ export function createUI(ctx: Ctx, root: HTMLElement, hooks: { openMenu: () => v
     }
     if (now - lastDescribe > 2000) {
       lastDescribe = now;
-      sceneHost.setAttribute("aria-label", ctx.scene.describe(sceneViewCache ?? ({} as never)));
+      if (sceneViewCache) sceneHost.setAttribute("aria-label", describeScene(sceneViewCache, ctx.scene.board()));
     }
     sampleHistory(ctx);
   }
   let sceneViewCache: import("../render/types.ts").SceneView | null = null;
+  function describeScene(v: import("../render/types.ts").SceneView, board: Phase): string {
+    const c = (n: number, m: number) => (n > m ? `${m}+` : String(n));
+    switch (board) {
+      case 1:
+        return t("scene.d1", { a: c(v.cells, 60), b: v.wings, c: c(v.smallsats, 12) });
+      case 2:
+        return t("scene.d2", { a: v.modules, b: v.mirrors });
+      case 3:
+        return t("scene.d3", { a: c(v.rovers, 40), b: v.drivers, c: v.plants });
+      case 4:
+        return t("scene.d4", { a: c(v.foundries, 40), b: v.tugs });
+      default: {
+        const star = ctx.s.starN ? t("star." + ctx.s.starN) : t("star.0");
+        if (v.done) return t("scene.d5done", { star });
+        if (v.finalAct) return t("scene.d5final", { star, p: pct(v.swarm.coverage, 1) });
+        return t("scene.d5", { star, a: Math.min(12, v.swarm.closed), src: t("src." + ctx.s.star.srcName), p: pct(v.sourceUsed, 0) }) + (v.flareLeft > 0 ? t("scene.flare") : "");
+      }
+    }
+  }
 
   function relabel() {
     setText(brandT, "");

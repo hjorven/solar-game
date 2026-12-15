@@ -65,9 +65,9 @@ export function tick(s: GameState, dt: number, opt: TickOptions = {}): void {
   s.t += dt;
   if (!offline) s.meta.totals.playTime += dt;
   if (Math.floor(s.t) !== sec0) {
-    if (s.t <= 1.0001 && !offline) hint(s, "tap");
+    if (s.t < 2.5 && s.phase === 1 && !offline) hint(s, "tap");
     if (s.run.purchases >= 20) hint(s, "drag");
-    if (s.queued && s.t > 20) hint(s, "queued");
+    if (s.queued && s.phase >= 2) hint(s, "queued");
     checkAchievements(s);
   }
 }

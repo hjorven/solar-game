@@ -55,7 +55,7 @@ interface RowRefs {
 
 export function createBuildList(ctx: Ctx) {
   const qtyBtns: HTMLButtonElement[] = [];
-  const qtyBar = h("div", { class: "qty", role: "group", "aria-label": "Amount" });
+  const qtyBar = h("div", { class: "qty", role: "group", "aria-label": t("qty.label") });
   const choices: QtyChoice[] = [1, 10, 100, "max"];
   for (const q of choices) {
     const b = h("button", { type: "button", "aria-pressed": String(ctx.qty === q) }, q === "max" ? t("qty.max") : "×" + q);
@@ -69,8 +69,8 @@ export function createBuildList(ctx: Ctx) {
   const title = h("h2", null, t("build.title"));
   const phaseLbl = h("span", { class: "caps" });
   const rowsEl = h("div", { class: "rows" });
-  const el = h("section", { class: "panel", id: "p-build", "aria-label": t("build.title") }, h("div", { class: "panel-head" }, title, phaseLbl), qtyBar, rowsEl);
-  let key = "";
+  const el = h("section", { class: "panel", id: "p-build", "aria-label": t("build.title") }, h("div", { class: "panel-head build-head" }, title, phaseLbl, qtyBar), rowsEl);
+  let key: string | null = null;
   let expanded = false;
   let refs: RowRefs[] = [];
   /** visible (keyboard 1-7 order) */
@@ -110,10 +110,17 @@ export function createBuildList(ctx: Ctx) {
       const b = h("button", { type: "button", class: "collapsed", "aria-expanded": String(expanded) }, h("span", null, (expanded ? "▾ " : "▸ ") + lbl), h("span", { class: "dot" }, expanded ? "" : t("build.auto") + " ●"));
       b.addEventListener("click", () => {
         expanded = !expanded;
-        key = "";
+        key = null;
         update();
       });
       if (expanded || folded.length) rowsEl.append(b);
+    }
+    // teaser: the first building of the next phase, greyed out (UI review: "something desirable just out of reach")
+    const s = ctx.s;
+    const next = s.phase < 4 ? BUILDINGS.find((b) => b.phase === s.phase + 1) : undefined;
+    if (next) {
+      const row = h("div", { class: "row locked", "aria-hidden": "true" }, h("div", { class: "info" }, h("div", { class: "name" }, t("b." + next.id))), h("span", { class: "lk" }, t("build.locked", { n: next.phase })));
+      rowsEl.append(row);
     }
   }
 
@@ -152,8 +159,8 @@ export function createBuildList(ctx: Ctx) {
       const parts = [r.id === "foundry" ? t("b.foundry.out", { v: outputEach(ctx, r.id) }) : r.id === "calib" ? t("b.calib.out") : t("build.each", { v: outputEach(ctx, r.id) })];
       if (b.milestones) parts.push(t("build.ms", { n: NEXT_MS(n) }));
       if (automated(ctx, r.id)) parts.push(t("build.auto"));
-      // lines break only between the parts, never inside "×2 at 10"
-      setText(r.sub, parts.map((x) => x.replace(/ /g, "\u00a0")).join(" · "));
+      // keep numbers with their units ("1.00 W", "×2 at 10") and bind "·" to the word before it
+      setText(r.sub, parts.map((x) => x.replace(/(\d|×\d+) /g, "$1\u00a0").replace(/ (at|bei|je|each) /g, "\u00a0$1\u00a0")).join("\u00a0· "));
       let kq = ctx.qty === "max" ? maxAffordable(s, r.id) : ctx.qty;
       const showK = Math.max(1, kq);
       const c = buildingCost(s, r.id, showK);
@@ -163,7 +170,9 @@ export function createBuildList(ctx: Ctx) {
       setText(r.c, energy(c.E));
       setText(r.c2, c.M > 0 ? mass(c.M) : "");
       r.c2.hidden = c.M <= 0;
-      setAttr(r.btn, "aria-label", `${t("build.buy")} ${int(showK)} ${t("b." + r.id)}, ${energy(c.E)}${c.M > 0 ? ", " + mass(c.M) : ""}`);
+      const costTxt = `${energy(c.E)}${c.M > 0 ? ", " + mass(c.M) : ""}`;
+      setAttr(r.btn, "aria-label", ok ? `${t("build.buy")} ${int(showK)} ${t("b." + r.id)}, ${costTxt}` : t("build.ariaWait", { name: `${int(showK)} ${t("b." + r.id)}`, t: waitText(waitFor(s, c.E, c.M)), cost: costTxt }));
+      setAttr(r.btn, "aria-disabled", String(!ok));
     }
   }
 
@@ -173,7 +182,8 @@ export function createBuildList(ctx: Ctx) {
     relabel() {
       setText(title, t("build.title"));
       qtyBtns[3].textContent = t("qty.max");
-      key = "";
+      setAttr(qtyBar, "aria-label", t("qty.label"));
+      key = null;
       update();
     },
     /** keyboard: buy the i-th visible building */

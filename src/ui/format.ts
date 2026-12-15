@@ -99,8 +99,9 @@ export function area(m2: number): string {
   const a = Math.abs(m2);
   if (a < 1e6) return sig3(m2) + " m²";
   const km = m2 / 1e6;
-  if (km >= 1e6 || sci) return sciStr(km, "km²");
-  return (km >= 1000 ? int(km) : sig3(km)) + " km²";
+  // never more than 3 significant digits (03 §5.5)
+  if (km >= 1000 || sci) return sciStr(km, "km²");
+  return sig3(km) + " km²";
 }
 
 export function pct(x: number, digits = 0): string {

@@ -1,5 +1,5 @@
 // Replication dial panel (03 §5.3): native range 0-95 step 5, readings, limit line, throttled band.
-import { arrangeRing, dialReadings, effEta, ringForecast, setCompanionDial, setDial, sourceLeftCoverage } from "../core/index.ts";
+import { arrangeRing, dialReadings, effEta, goal, ringForecast, setCompanionDial, setDial, sourceLeftCoverage, totalCoverage } from "../core/index.ts";
 import { t } from "../i18n/i18n.ts";
 import type { Ctx } from "./ctx.ts";
 import { h, setText, toggle, setAttr, clear } from "./dom.ts";
@@ -166,10 +166,16 @@ export function createDial(ctx: Ctx) {
     } else if (f.ring && !s.finalAct) {
       setText(ringK, t(f.settling ? "dial.ring" : "dial.ringIn", { n: f.ring }));
       setText(ringV, f.settling ? t("dial.settling") : f.seconds === null ? "—" : "≈ " + dur(f.seconds));
+    } else if (s.finalAct) {
+      // same remaining time as the goal plaque (UI review 22)
+      const g = goal(s);
+      setText(ringK, t("dial.finalLeft"));
+      setText(ringV, g.kind === "finalAct" ? "≈ " + dur(g.seconds) : "—");
     } else {
       setText(ringK, t("hud.coverage"));
-      setText(ringV, "—");
+      setText(ringV, pct(totalCoverage(s), 1));
     }
+    dblK.parentElement!.hidden = lockedNow;
     const left = sourceLeftCoverage(s);
     setText(srcK, t("dial.left", { src: t("src." + s.star.srcName) }));
     setText(srcV, t("dial.leftv", { p: pct(left) }));
