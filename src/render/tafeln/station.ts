@@ -142,7 +142,9 @@ export class StationBoard extends Board {
     const fresh = bg.size(ctx.res.x, ctx.res.y);
     fg.size(ctx.res.x, ctx.res.y);
     const e = earthPlace2(f);
-    const clip = { x: f.x, y: f.y, w: f.w, h: f.h };
+    // paint to the board edge on the right and bottom: the scale column and the dock are opaque and cover
+    // it when shown; clipping to the field left hard vertical cuts while they were still hidden (review)
+    const clip = { x: f.x, y: f.y, w: Math.max(f.w, ctx.res.x - f.x), h: Math.max(f.h, ctx.res.y - f.y) };
     const ghost = v.ghost ?? null;
     const sats = Math.min(24, 6 + Math.floor(Math.max(0, v.smallsats)) + Math.floor(Math.max(0, v.cells) / 12));
     const tick = v.reducedMotion ? 0 : Math.floor(t * 2);

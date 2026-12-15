@@ -14,13 +14,13 @@ export interface OrderDef {
 
 export const ORDERS: OrderDef[] = [
   { id: "o.rovers", phase: 3, en: "10 rovers", de: "10 Rover", need: { kind: "count", building: "rover", n: 10 } },
-  { id: "o.flare3", phase: 3, en: "Catch a flare", de: "Fang eine Fackel", need: { kind: "flare" } },
+  { id: "o.flare3", phase: 3, en: "Catch a flare", de: "Fang eine Eruption", need: { kind: "flare" } },
   { id: "o.drivers", phase: 3, en: "3 mass drivers", de: "3 Massentreiber", need: { kind: "count", building: "driver", n: 3 } },
   { id: "o.plants", phase: 3, en: "5 lunar plants", de: "5 Mondkraftwerke", need: { kind: "count", building: "plant", n: 5 } },
   { id: "o.tugs", phase: 4, en: "8 ore tugs", de: "8 Erzschlepper", need: { kind: "count", building: "tug", n: 8 } },
   { id: "o.foundry", phase: 4, en: "5 foundries", de: "5 Segelfabriken", need: { kind: "count", building: "foundry", n: 5 } },
   { id: "o.calib", phase: 4, en: "3 calibration stations", de: "3 Kalibrierstationen", need: { kind: "count", building: "calib", n: 3 } },
-  { id: "o.flare4", phase: 4, en: "Catch a flare", de: "Fang eine Fackel", need: { kind: "flare" } },
+  { id: "o.flare4", phase: 4, en: "Catch a flare", de: "Fang eine Eruption", need: { kind: "flare" } },
 ];
 const BY_ID = new Map(ORDERS.map((o) => [o.id, o]));
 export function orderDef(id: string): OrderDef | undefined {

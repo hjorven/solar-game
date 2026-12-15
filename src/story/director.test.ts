@@ -55,7 +55,7 @@ describe("story director", () => {
     const r = firstMinutes(story, 300);
     // p1.buy ("Build a second cell") is dropped when the cell is bought before the line gets its turn
     // (integration play test: it came 4 s after the purchase). The simulated player buys at once.
-    const want = ["open.1", "open.2", "p1.unfold", "p1.first", "mark.beam", "mark.lamp", "p1.wing", "p1.flare", "p1.flareOk", "p1.smallsat", "p1.ghost", "p1.out", "p2.in"];
+    const want = ["open.1", "p1.unfold", "open.2", "p1.first", "mark.beam", "mark.lamp", "p1.wing", "p1.flare", "p1.flareOk", "p1.smallsat", "p1.ghost", "p1.out", "p2.in"];
     expect(inOrder(r.shown, want), r.shown.join(" ")).toBe(true);
     if (r.shown.includes("p1.buy")) expect(r.shown.indexOf("p1.buy")).toBeLessThan(r.shown.indexOf("p1.first"));
     const logged = story.save().log.map((e) => e.id);

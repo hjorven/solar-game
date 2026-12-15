@@ -27,11 +27,14 @@ export function createGoalRow(onTap: () => void) {
   const title = h("span", { class: "gn" });
   const value = h("span", { class: "gv" });
   const time = h("span", { class: "ge" });
+  // visible button where the row itself is the action (review: "Launch seed" looked like plain text)
+  const go = h("span", { class: "gk", "aria-hidden": "true" });
+  go.hidden = true;
   const fill = h("i");
   const bar = h("div", { class: "gb", "aria-hidden": "true" }, fill);
   const stampEl = h("div", { class: "stamp", "aria-hidden": "true" });
   stampEl.hidden = true;
-  const el = h("div", { class: "goalrow", role: "status" }, h("div", { class: "gl" }, tag, title, value, time), bar, stampEl);
+  const el = h("div", { class: "goalrow", role: "status" }, h("div", { class: "gl" }, tag, title, value, time, go), bar, stampEl);
   el.addEventListener("click", onTap);
   let stampTimer = 0;
   let wide = false;
@@ -64,6 +67,9 @@ export function createGoalRow(onTap: () => void) {
       const reached = target >= 1 && (g.kind === "buy" || g.kind === "project" || g.kind === "order" || g.kind === "travel");
       toggle(el, "reached", reached);
       toggle(el, "flare", g.kind === "flare");
+      const act = g.kind === "travel" ? t("goal.btnOpen") : g.kind === "flare" ? t("goal.btnCatch") : "";
+      go.hidden = !act;
+      setText(go, act);
       el.setAttribute("aria-label", t("ui.goalAria", { t: [p.title, p.value, p.time].filter(Boolean).join(", ") }));
     },
     stamp(text: string) {

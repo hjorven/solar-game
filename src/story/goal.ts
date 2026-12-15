@@ -8,7 +8,7 @@ import { i18n } from "./text.ts";
 const T: Record<string, [string, string]> = {
   unfold: ["Unfold the panel", "Paneel ausklappen"],
   cell: ["Buy a solar cell", "Kaufe eine Solarzelle"],
-  flare: ["Catch the flare", "Fang die Fackel"],
+  flare: ["Catch the flare", "Fang die Eruption"],
   ring: ["Ring", "Ring"],
   finalAct: ["Final act", "Schlussakt"],
   wrapped: ["Star wrapped", "Stern umhüllt"],

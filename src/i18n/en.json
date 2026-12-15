@@ -505,6 +505,8 @@
   "stamp.approved": "APPROVED",
   "stamp.done": "DONE",
   "goal.order": "ORDER",
+  "goal.btnOpen": "Open",
+  "goal.btnCatch": "Catch",
   "goal.flare": "Catch the flare",
   "goal.unfold": "Unfold the panel",
   "goal.firstCell": "Buy a solar cell",

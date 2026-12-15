@@ -56,7 +56,8 @@ export function paintFallback(buf: PixBuf, view: SceneView, phase: Phase, ins: I
   const w = buf.w, h = buf.h;
   buf.clear(G);
   const f = fieldOf(w, h, ins, sizeIns);
-  const clip: Rect = { x: f.x, y: f.y, w: f.w, h: f.h };
+  // right and bottom to the edge, as on the WebGL boards (opaque scale and dock cover it when shown)
+  const clip: Rect = { x: f.x, y: f.y, w: Math.max(f.w, w - f.x), h: Math.max(f.h, h - f.y) };
   const s = short(f);
   const pic: FallbackPicture = { focus: null, flare: null, earth: null };
   const v = view;

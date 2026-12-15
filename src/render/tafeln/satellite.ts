@@ -226,7 +226,9 @@ export class SatelliteBoard extends Board {
     const e = earthPlace1(f);
     const sun = sunPlace1(f);
     this.sun = sun;
-    const clip = { x: f.x, y: f.y, w: f.w, h: f.h };
+    // paint to the board edge on the right and bottom: the scale column and the dock are opaque and cover
+    // it when shown; clipping to the field left hard vertical cuts while they were still hidden (review)
+    const clip = { x: f.x, y: f.y, w: Math.max(f.w, ctx.res.x - f.x), h: Math.max(f.h, ctx.res.y - f.y) };
     const ghost = v.ghost ?? null;
     const lights = v.earthLights ?? 0.3;
     const beam = v.beam ?? false;

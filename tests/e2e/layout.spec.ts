@@ -33,9 +33,11 @@ async function expected(page: Page): Promise<{ mode: string; h: number; w: numbe
     };
     const offer = vis(".offer") ? 48 : 0;
     const dial = vis(".dialrow") ? 48 : 0;
-    if (H >= W && W < 600) return { mode: "phone", w: W, h: H - 44 - 40 - 72 - 6 - offer - dial };
+    // before goal row and dock appear, the scene reaches down to the bottom edge (review fix: no empty band)
+    const early = !vis(".goalrow") && !vis(".dock");
+    if (H >= W && W < 600) return { mode: "phone", w: W, h: early ? H - 44 : H - 44 - 40 - 72 - 6 - offer - dial };
     if (W > H && H < 500) return { mode: "phone-land", w: W - Math.min(360, Math.max(300, Math.round(0.4 * W))), h: H };
-    if (H >= W) return { mode: "tablet", w: W, h: H - 48 - 44 - 300 - offer - dial };
+    if (H >= W) return { mode: "tablet", w: W, h: early ? H - 48 : H - 48 - 44 - 300 - offer - dial };
     return { mode: "wide", w: W - (W < 900 ? 320 : W < 1400 ? 380 : 400), h: H };
   });
 }

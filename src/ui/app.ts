@@ -168,7 +168,9 @@ export function createUI(ctx: Ctx, root: HTMLElement, hooks: Hooks): UI & StoryU
   const spare = h("div", { class: "spare", "aria-hidden": "true" }, spareHead, spareList);
   spare.addEventListener("click", () => openTab("log"));
   let spareKey = "";
-  const side = h("div", { class: "side" });
+  // wide layouts: the empty column before the first unlock carries the mission line (review: empty column)
+  const sideIntro = h("p", { class: "side-intro" }, t("game.tagline"));
+  const side = h("div", { class: "side" }, sideIntro);
 
   // ---------- sheet ----------
   const build = createBuildList(ctx);
@@ -230,6 +232,8 @@ export function createUI(ctx: Ctx, root: HTMLElement, hooks: Hooks): UI & StoryU
     return out().unlocks.has("dock") || ctx.tab === "log" ? p.list : null;
   }
 
+  /** extra scene height over the still hidden goal row and dock (see relayout) */
+  let extBottom = 0;
   function relayout() {
     const v = measurer.current();
     plan = planLayout(v, flags);
@@ -238,7 +242,16 @@ export function createUI(ctx: Ctx, root: HTMLElement, hooks: Hooks): UI & StoryU
     root.dataset.mode = p.mode;
     toggle(root, "pointer-fine", fineMq.matches);
     place(hud, p.hud);
-    place(sceneArea, p.scene);
+    // before goal and dock appear (first seconds) the scene reaches down over their empty slots; the bottom
+    // inset keeps the framing, so nothing jumps when they appear (review: empty band under the Earth)
+    const u0 = out().unlocks;
+    extBottom = 0;
+    const sc = { ...p.scene };
+    if ((p.mode === "phone" || p.mode === "tablet") && !u0.has("goal") && !u0.has("dock")) {
+      extBottom = Math.max(0, Math.round(v.h - Math.max(0, v.sab) - (sc.y + sc.h)));
+      sc.h += extBottom;
+    }
+    place(sceneArea, sc);
     place(offer.el, p.offer);
     place(goalRow.el, p.goal);
     place(dialRow.el, p.dial);
@@ -281,8 +294,9 @@ export function createUI(ctx: Ctx, root: HTMLElement, hooks: Hooks): UI & StoryU
       const sh = sheet.el.getBoundingClientRect();
       if (sh.left < sa.right && sh.right > sa.left && sh.top < sa.bottom) bottom = Math.max(0, Math.round(sa.bottom - sh.top));
     }
-    const ins: Insets = { top, right, bottom, left: 0 };
     const keepFit = bottom > 0;
+    bottom = Math.max(bottom, extBottom);
+    const ins: Insets = { top, right, bottom, left: 0 };
     const k = JSON.stringify(ins) + keepFit;
     if (k === lastInsets) return;
     lastInsets = k;
@@ -406,7 +420,7 @@ export function createUI(ctx: Ctx, root: HTMLElement, hooks: Hooks): UI & StoryU
     const P = power(s) * s.m.mult;
     const p5 = s.phase >= 5;
     const cov = totalCoverage(s);
-    stat("energy", t("hud.energy"), u.has("hud.energy") && !(phone && p5) ? siParts(soft("E", s.E), "J") : null);
+    stat("energy", t("hud.energy"), u.has("hud.energy") ? siParts(soft("E", s.E), "J") : null);
     stat("power", t("hud.power"), u.has("hud.power") ? siParts(soft("P", P), "W") : null);
     stat("mass", t("hud.mass"), u.has("hud.mass") && !(phone && p5) ? massParts(soft("M", s.M)) : null);
     stat("coverage", t("hud.coverage"), p5 && u.has("hud.power") ? [cov >= 1e-4 ? pct(cov, cov < 0.1 ? 2 : 1).replace(" %", "") : "<0,01".replace(",", lang() === "de" ? "," : "."), "%"] : null);
@@ -454,7 +468,7 @@ export function createUI(ctx: Ctx, root: HTMLElement, hooks: Hooks): UI & StoryU
     // stamps
     if (prevUnlocks) for (const k of STAMP_UNLOCKS) if (u.has(k) && !prevUnlocks.has(k)) goalRow.stamp(t("stamp.approved"));
     if (prevUnlocks && u.has("more") !== prevUnlocks.has("more")) dock.setSlots(plan.dockSlots, plan.more, u.has("more"));
-    if (prevUnlocks && u.has("dock") !== prevUnlocks.has("dock") && plan.list) {
+    if (prevUnlocks && ((u.has("dock") !== prevUnlocks.has("dock") && plan.list) || (extBottom > 0 && (u.has("goal") || u.has("dock"))))) {
       prevUnlocks = u;
       relayout();
       return;
@@ -473,6 +487,7 @@ export function createUI(ctx: Ctx, root: HTMLElement, hooks: Hooks): UI & StoryU
     scale.el.hidden = !u.has("scale");
     if (u.has("scale")) scale.set(o.scale, plan.scaleW >= 40, u.has("kardashev"));
     dock.el.hidden = !u.has("dock");
+    sideIntro.hidden = u.has("dock");
     if (u.has("dock")) dock.update();
     if (flags.offer) offer.update();
     if (flags.dial) dialRow.update();
@@ -736,6 +751,7 @@ export function createUI(ctx: Ctx, root: HTMLElement, hooks: Hooks): UI & StoryU
     dial.relabel();
     stars.relabel();
     setAttr(sceneArea, "aria-label", t("a11y.scene"));
+    setText(sideIntro, t("game.tagline"));
     setAttr(zIn, "aria-label", t("a11y.zoomIn"));
     setAttr(zOut, "aria-label", t("a11y.zoomOut"));
     panelBtn.textContent = t("ui.unfold");

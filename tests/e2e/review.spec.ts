@@ -5,7 +5,7 @@ import { dev, open, openFixture, openMore, state, tapScene } from "./helpers.ts"
 
 test("first seconds: radio asks to unfold, nothing else but header and scene", async ({ page }) => {
   await open(page);
-  await expect(page.locator(".radio").first()).toContainText(/Unfold|Klapp|awake|wach/i, { timeout: 6000 });
+  await expect(page.locator(".radio").first()).toContainText(/Tap your panel|Tipp aufs Paneel/i, { timeout: 6000 });
   for (const sel of [".dock", ".goalrow", ".scale"]) expect(await page.locator(sel).first().isVisible()).toBe(false);
 });
 

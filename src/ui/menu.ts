@@ -47,7 +47,7 @@ export function openMenu(ctx: Ctx, actions: { onImport: (s: GameState) => void; 
   const st = ctx.settings;
   const apply = () => ctx.applySettings();
   const vol = (v: number, set: (x: number) => void, label: string) => {
-    const r = h("input", { type: "range", min: 0, max: 100, step: 5, value: Math.round(v * 100), "aria-label": label }) as HTMLInputElement;
+    const r = h("input", { type: "range", class: "range", min: 0, max: 100, step: 5, value: Math.round(v * 100), "aria-label": label }) as HTMLInputElement;
     r.addEventListener("input", () => {
       set(Number(r.value) / 100);
       ctx.audio.unlock();

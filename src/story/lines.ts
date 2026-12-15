@@ -25,8 +25,8 @@ function section(year: number | undefined, star1: boolean, rows: Row[]): StoryLi
 
 // ---------- Opening and phase 1 (2049) ----------
 const OPENING = section(2049, true, [
-  ["open.1", "ground", 3, { kind: "start" }, "SAIL-1, this is Kiruna Ground. You're awake.", "SAIL-1, hier Bodenstation Kiruna. Du bist wach.", { sets: "opened" }],
-  ["open.2", "ground", 3, after("open.1", 2500), "The grid down here is failing. Unfold your panel.", "Das Netz hier unten bricht zusammen. Klapp dein Paneel aus."],
+  ["open.1", "ground", 3, { kind: "start" }, "SAIL-1, Kiruna here. Our grid is failing. Tap your panel.", "SAIL-1, hier Kiruna. Unser Netz fällt aus. Tipp aufs Paneel.", { sets: "opened" }],
+  ["open.2", "ground", 3, after("open.1", 6000), "The mission: one watt today. One day, a swarm around the whole Sun.", "Der Auftrag: heute ein Watt. Eines Tages ein Schwarm um die ganze Sonne."],
   ["open.nudge", "ground", 3, { kind: "idle", flagMissing: "panelUnfolded", ms: 9000 }, "Tap the panel. It folds out.", "Tipp aufs Paneel. Es klappt aus."],
 ]);
 
@@ -39,7 +39,7 @@ const PHASE1 = section(2049, true, [
   ["mark.lamp", "ines", 2, power(10), "10 watts: a reading lamp. I'm Ines, by the way.", "10 Watt: eine Leselampe. Ich bin übrigens Ines."],
   ["p1.wing", "ines", 3, afford("wing", 0.5), "Panel wings carry six cells each. Worth it.", "Paneelflügel tragen je sechs Zellen. Lohnt sich."],
   ["mark.fridge", "ines", 1, power(100), "100 watts. The canteen fridge is humming.", "100 Watt. Der Kühlschrank in der Kantine brummt."],
-  ["p1.flare", "ines", 3, ev("flareSpawned"), "Solar flare! Tap it before it fades.", "Sonnenfackel! Tipp sie an, bevor sie verglüht.", { sets: "firstFlareSeen" }],
+  ["p1.flare", "ines", 3, ev("flareSpawned"), "Solar flare! Tap it before it fades.", "Sonneneruption! Tipp sie an, bevor sie verglüht.", { sets: "firstFlareSeen" }],
   // P 3 instead of 2 (plan): it explains the flare's effect (rule 3 "Erklärungen"), and must not fall behind p1.smallsat
   ["p1.flareOk", "ines", 3, ev("flareCaught"), "Seven times the power for 15 seconds. Spend it!", "Siebenfache Leistung für 15 Sekunden. Gib sie aus!"],
   ["p1.flareMiss", "ines", 2, ev("flareMissed"), "Missed it. There will be more.", "Verpasst. Es kommen weitere."],
@@ -164,7 +164,7 @@ const starRow = (n: number, voice: "mika" | "archive", inEn: string, inDe: strin
   { id: `s${n}.out`, voice, prio: 2, trigger: { kind: "starEnd", star: n }, en: outEn, de: outDe, star: n },
 ];
 const STARS: StoryLine[] = [
-  ...starRow(2, "mika", "Red dwarf. Small, angry, constant flares. Catch them.", "Roter Zwerg. Klein, zornig, ständig Fackeln. Fang sie.", "Red dwarf wrapped. The flares paid off.", "Roter Zwerg umhüllt. Die Fackeln haben sich gelohnt."),
+  ...starRow(2, "mika", "Red dwarf. Small, angry, constant flares. Catch them.", "Roter Zwerg. Klein, zornig, ständig Eruptionen. Fang sie.", "Red dwarf wrapped. The flares paid off.", "Roter Zwerg umhüllt. Die Eruptionen haben sich gelohnt."),
   ...starRow(3, "mika", "No planets here, only rubble. Mine the belt.", "Keine Planeten hier, nur Geröll. Bau den Gürtel ab.", "Rubble turned into a sphere. Not bad.", "Aus Geröll wurde eine Kugel. Nicht schlecht."),
   ...starRow(4, "mika", "Two suns. A second dial splits the factories.", "Zwei Sonnen. Ein zweiter Regler verteilt die Fabriken.", "Both suns wrapped. Twins, now dark.", "Beide Sonnen umhüllt. Zwillinge, jetzt dunkel."),
   ...starRow(5, "archive", "A white star, far out. The light is thin here.", "Ein weißer Stern, weit draußen. Das Licht ist dünn hier.", "Thin light, wide net. It worked.", "Dünnes Licht, weites Netz. Hat geklappt."),
@@ -222,7 +222,7 @@ const DELAYED: StoryLine[] = Object.entries(DELAYED_TEXT).flatMap(([k, rows]) =>
 // ---------- Orders (2.6): thanks lines. The orders themselves are in orders.ts ----------
 const THANKS = section(undefined, true, [
   ["o.rovers.ok", "ines", 2, { kind: "order", id: "o.rovers", state: "done" }, "Ten rovers before the dust storm. Thank you.", "Zehn Rover vor dem Staubsturm. Danke.", { year: 2053 }],
-  ["o.flare3.ok", "ines", 2, { kind: "order", id: "o.flare3", state: "done" }, "That flare lit half of Europe.", "Die Fackel hat halb Europa beleuchtet.", { year: 2053 }],
+  ["o.flare3.ok", "ines", 2, { kind: "order", id: "o.flare3", state: "done" }, "That flare lit half of Europe.", "Die Eruption hat halb Europa beleuchtet.", { year: 2053 }],
   ["o.drivers.ok", "ines", 2, { kind: "order", id: "o.drivers", state: "done" }, "Three drivers. The Moon hums now.", "Drei Treiber. Der Mond summt jetzt.", { year: 2053 }],
   ["o.plants.ok", "ines", 2, { kind: "order", id: "o.plants", state: "done" }, "Five plants. Kiruna stops rationing.", "Fünf Kraftwerke. Kiruna rationiert nicht mehr.", { year: 2053 }],
   ["o.tugs.ok", "ines", 2, { kind: "order", id: "o.tugs", state: "done" }, "The tug fleet is complete. Good.", "Die Schlepperflotte ist komplett. Gut.", { year: 2061 }],
