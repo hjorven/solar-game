@@ -94,8 +94,9 @@ export function createRadio(onOpenLog: () => void) {
       toggle(el, "title", !!s && s.kind === "title");
       toggle(el, "notice", !!s && s.kind === "notice");
       if (!shown) {
-        setText(tagEl, idleText ? t("voice.sys") : "");
-        setText(txtEl, idleText);
+        // never an empty strip (e.g. after loading a save): standby note in muted ink
+        setText(tagEl, t("voice.sys"));
+        setText(txtEl, idleText || t("ui.radioStandby"));
         caret.hidden = true;
         return;
       }
