@@ -1,0 +1,60 @@
+/* Three layouts (03 §5.1). The class on #app is set by ui/layout.ts. */
+#app { position: fixed; inset: 0; display: grid; background: var(--bg); padding-left: var(--sal); padding-right: var(--sar); }
+.hud { grid-area: hud; }
+.scene-area { grid-area: scene; position: relative; min-width: 0; min-height: 0; overflow: hidden; border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
+.scene-host { position: absolute; inset: 0; touch-action: none; }
+.col-left { grid-area: left; overflow-y: auto; overscroll-behavior: contain; }
+.col-right { grid-area: right; overflow-y: auto; overscroll-behavior: contain; }
+.sheet { grid-area: sheet; display: flex; flex-direction: column; min-height: 0; background: var(--bg); }
+.sheet-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; min-height: 0; -webkit-overflow-scrolling: touch; }
+.tabs { display: flex; }
+.handle { display: none; }
+
+/* PC from 1200 px: three columns */
+#app.lay-pc { grid-template: "hud hud hud" var(--hud-h) "left scene right" minmax(0, 1fr) / 340px minmax(0, 1fr) 340px; }
+#app.lay-pc .sheet, #app.lay-pc .tabs { display: none; }
+
+/* Tablet landscape 900-1199: scene left, one column with tabs */
+#app.lay-tab { grid-template: "hud hud" var(--hud-h) "scene sheet" minmax(0, 1fr) / minmax(0, 1fr) 380px; }
+#app.lay-tab .col-left, #app.lay-tab .col-right { display: none; }
+#app.lay-tab .sheet .tabs { order: -1; border-bottom: 1px solid var(--line); }
+#app.lay-tab .scene-area { border-right: 0; border-left: 0; }
+#app.lay-tab .sheet { border-left: 1px solid var(--line); }
+
+/* Phone and tablet portrait: scene on top, sheet below, tabs in the thumb zone */
+#app.lay-phone { --hud-h: 52px; grid-template: "hud" calc(var(--hud-h) + var(--sat)) "scene" var(--scene-h, 42%) "sheet" minmax(0, 1fr) / 100%; }
+#app.lay-phone .col-left, #app.lay-phone .col-right { display: none; }
+#app.lay-phone .hud { padding-top: var(--sat); }
+#app.lay-phone .scene-area { border: 0; border-bottom: 1px solid var(--line); }
+#app.lay-phone .handle { display: flex; }
+#app.lay-phone .tabs { border-top: 1px solid var(--line); padding-bottom: var(--sab); }
+
+/* Phone landscape (height < 500): scene left, sheet right, vertical tabs at the right edge */
+#app.lay-phoneq { --hud-h: 44px; grid-template: "hud hud" var(--hud-h) "scene sheet" minmax(0, 1fr) / 55% minmax(0, 1fr); }
+#app.lay-phoneq .col-left, #app.lay-phoneq .col-right { display: none; }
+#app.lay-phoneq .sheet { flex-direction: row; border-left: 1px solid var(--line); }
+#app.lay-phoneq .sheet .tabs { order: 2; flex-direction: column; border-left: 1px solid var(--line); width: 64px; padding-bottom: var(--sab); }
+#app.lay-phoneq .sheet .tabs button { flex: 1; writing-mode: vertical-rl; transform: rotate(180deg); min-width: 48px; }
+#app.lay-phoneq .scene-area { border-left: 0; border-right: 0; }
+
+/* dimming during phase change and the final act */
+#app.dim-ui .col-left, #app.dim-ui .col-right, #app.dim-ui .sheet-body { opacity: 0.5; transition: opacity 0.6s; }
+/* final act: only the lists step back; HUD, goal, ring bar and the dial stay at full contrast (WCAG 4.5:1) */
+#app.dim-final #p-build, #app.dim-final #p-projects { opacity: 0.6; transition: opacity 2s; }
+#app.dim-final #p-build:focus-within, #app.dim-final #p-projects:focus-within { opacity: 1; }
+
+/* small phones (03 §5.1, UI review 4): at least three build rows visible */
+@media (max-height: 720px) {
+  #app.lay-phone { --hud-h: 44px; }
+  #app.lay-phone .stat .v { font-size: 16px; margin-top: 2px; }
+  #app.lay-phone .tabs button { min-height: 48px; }
+}
+/* tablet portrait: keep lists readable, not 820 px wide rows */
+@media (min-width: 700px) {
+  #app.lay-phone .sheet-body > .panel { max-width: 600px; margin: 0 auto; }
+}
+@media (max-height: 720px) {
+  #app.lay-phone .goal .then { display: none; }
+  #app.lay-phone .goal { padding: 6px 10px 8px; }
+  #app.lay-phone .goal .detail { margin-top: 2px; }
+}

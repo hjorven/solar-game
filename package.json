@@ -1,0 +1,28 @@
+{
+  "name": "solar-game",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Idle game: wrap a star in solar sails. Working title Solar Sails / Sonnensegel.",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "balance": "node --experimental-strip-types tools/balance.ts",
+    "e2e": "playwright test --trace off"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0",
+    "@types/three": "0.187.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.3",
+    "vitest": "5.1.2",
+    "wrangler": "^4.173.1"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  }
+}
