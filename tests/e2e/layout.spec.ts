@@ -191,11 +191,11 @@ test("the hidden button (keyboard) unfolds; radio tap opens the log", async ({ p
   expect(await page.locator(".dock").isVisible()).toBe(false);
   await page.locator("button.sr").focus();
   await page.keyboard.press("Enter");
-  await page.waitForTimeout(400);
-  expect(await page.locator(".dock").isVisible()).toBe(true);
+  // web-first assertions instead of fixed waits: WebKit in CI needed more than 300 ms for the sheet
+  // in phone landscape (one failure on webkit-handy-quer, all other runs green)
+  await expect(page.locator(".dock")).toBeVisible({ timeout: 3000 });
   await page.locator(".radio").click();
-  await page.waitForTimeout(300);
-  expect(await page.locator("#p-log").isVisible()).toBe(true);
+  await expect(page.locator("#p-log")).toBeVisible({ timeout: 3000 });
 });
 
 export type { Box };
