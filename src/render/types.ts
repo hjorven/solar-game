@@ -4,6 +4,40 @@
 
 export type Phase = 1 | 2 | 3 | 4 | 5;
 
+/** Areas of the scene host covered by DOM (radio line, scale, sheet), in CSS px. Only defined here; src/ui imports it. */
+export interface Insets {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+export type SceneMode = "webgl" | "fallback";
+
+/** why the scene left WebGL. shader and nogl are permanent until reload; the others may switch back (plan 5.1) */
+export type FallbackReason = "nogl" | "shader" | "timeout" | "blank" | "lost" | "forced";
+
+export interface ScreenRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** what the scene knows about itself, for the menu entry "Tech info" and ?debug=layout (plan 5.1, finding T15) */
+export interface SceneTechInfo {
+  mode: SceneMode;
+  reason: FallbackReason | null;
+  webgl: 2 | 0;
+  renderer: string | null;
+  /** shortened shader info log of the first failed program */
+  shaderLog: string | null;
+  /** RGB read back by the probe (null before the first probe) */
+  probe: [number, number, number] | null;
+  dpr: number;
+  tablePx: number;
+}
+
 /** Visual star type. 1 Sun, 2 red dwarf, 3 orange dwarf (belt, no planet), 4 binary,
  *  5 white star, 6 blue giant, 7 red giant. Endless mode reuses these looks. */
 export type StarLook = 1 | 2 | 3 | 4 | 5 | 6 | 7;
@@ -70,6 +104,23 @@ export interface SceneView {
   flareLeft: number;
   /** flare caught: seconds of boost left (0 = none) */
   boostLeft: number;
+
+  // ---- added in step 0 (plan section 8). Optional until the lead wires them in step 2. ----
+  // Source: StoryOutput.scene (src/story/types.ts, StorySceneHints), merged by main.ts.
+  /** phase 1: panel unfolded (false before the first tap) */
+  panelOpen?: boolean;
+  /** lights on Earth's night side 0..1 */
+  earthLights?: number;
+  /** power beam to Earth (from 5 W); solid instead of dashed during a flare boost */
+  beam?: boolean;
+  /** dashed outline of the next project */
+  ghost?: "station" | "moon" | "belt" | "mercury" | null;
+  /** fill of the outline 0..1 */
+  ghostFill?: number;
+  /** corner brackets around a target in the scene */
+  highlight?: "panel" | "flare" | "ghost" | null;
+  /** credits after star 7: seconds since start, camera flies back to Earth with all lights; null = no credits */
+  creditsT?: number | null;
 }
 
 export type SceneEvent =
@@ -82,7 +133,9 @@ export type SceneEvent =
   | { type: "flareSpawned" }
   | { type: "flareCaught" }
   | { type: "finalActBegan" }
-  | { type: "starWrapped" };
+  | { type: "starWrapped" }
+  /** cut to Earth for ms (phase change, ring light run, plan 2.5). Scene returns to the board afterwards */
+  | { type: "showEarth"; ms: number };
 
 export interface SceneCallbacks {
   /** pointer moved < 6 px between down and up on the scene */
@@ -91,6 +144,10 @@ export interface SceneCallbacks {
   onFlareClick(): void;
   /** any user input on the scene (for idle camera return and "input in last 60 s") */
   onInput(): void;
+  /** the scene switched to the fallback (2D still image). Also reported through onModeChange */
+  onFallback?(reason: FallbackReason): void;
+  /** the scene switched its drawing path, in both directions (e.g. back to webgl after a provisional timeout) */
+  onModeChange?(mode: SceneMode, reason: FallbackReason | null): void;
 }
 
 export interface SceneHandle {
@@ -108,8 +165,19 @@ export interface SceneHandle {
   /** idle mode: render every n-th frame (n computed by the scene) */
   setIdle(idle: boolean): void;
   dispose(): void;
-  /** false if WebGL 2 unavailable: UI shows still engraving instead */
+  /** false if WebGL 2 unavailable: UI shows still engraving instead. Kept as mode === "webgl" */
   readonly ok: boolean;
+
+  // ---- added in step 0 (plan section 8). Optional until Team C implements them; the lead makes them required in step 2. ----
+  /** areas covered by DOM. Fixed per layout mode; keepFit keeps the zoom of the field without the sheet and only shifts the image */
+  setSafeArea?(insets: Insets, opts?: { keepFit?: boolean }): void;
+  /** screen rectangle of the main object of the current board in CSS px, relative to the scene host */
+  focusRect?(): ScreenRect | null;
+  /** screen rectangle of the flare hit area (radius 32 CSS px), null if no flare */
+  flareRect?(): ScreenRect | null;
+  /** current drawing path */
+  readonly mode?: SceneMode;
+  techInfo?(): SceneTechInfo;
 }
 
 export type CreateScene = (host: HTMLElement, cb: SceneCallbacks) => SceneHandle;

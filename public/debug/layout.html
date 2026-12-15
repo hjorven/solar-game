@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>Solar Sails · layout probe</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #14120e; color: #efe8d6; font: 14px/1.4 ui-monospace, Menlo, monospace; }
+      #probe { position: fixed; top: 0; left: 0; width: 0; height: 0; visibility: hidden;
+        padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+      #box { position: fixed; inset: 0; top: 0; left: 0; right: 0; bottom: 0; border: 2px solid #f2b200; box-sizing: border-box; }
+      #dvh { position: absolute; top: 0; left: 0; width: 0; height: 100vh; height: 100dvh; }
+      pre { margin: 0; padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 12px max(12px, env(safe-area-inset-left)); white-space: pre-wrap; }
+      button { font: inherit; color: #14120e; background: #efe8d6; border: 0; border-radius: 0; min-height: 48px; padding: 0 16px; margin: 0 12px; }
+    </style>
+  </head>
+  <body>
+    <div id="probe"></div>
+    <div id="box"></div>
+    <div id="dvh"></div>
+    <pre id="out">measuring …</pre>
+    <button id="copy" type="button">Copy</button>
+    <script src="/debug/layout.js"></script>
+  </body>
+</html>
