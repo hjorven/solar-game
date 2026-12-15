@@ -293,7 +293,10 @@ export class FallbackView {
   };
   show(on: boolean): void {
     this.canvas.style.display = on ? "block" : "none";
-    if (on) this.key = "";
+    if (on) {
+      this.key = "";
+      this.lastDraw = -1e9;
+    }
   }
   get visible(): boolean {
     return this.canvas.style.display !== "none";

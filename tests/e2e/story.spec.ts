@@ -1,15 +1,12 @@
 // Team A, E2E for the story layer (plan 03, team-a.md acceptance A 3).
-// Runs only after step 2 of the lead (story wired into src/main.ts, radio line and log book from Team B).
-// Until then skipped: the current page has no radio line and ticks the clock from the first frame.
+// Wired in step 2 of the lead (story in src/main.ts, radio line and log book from Team B).
 // Selectors from Team B (src/ui/radio.ts, src/ui/logbook.ts): radio line `.radio`, log book `#p-log.logbook`.
 import { expect, test } from "@playwright/test";
 import { state, tapScene } from "./helpers.ts";
 
-const WIRED = process.env.STORY_WIRED === "1";
 const radio = (page: import("@playwright/test").Page) => page.locator(".radio").first();
 
 test.describe("story", () => {
-  test.skip(!WIRED, "needs step 2 (story wired in src/main.ts); set STORY_WIRED=1 once wired");
 
   test("fresh page: a KIRUNA radio line within 2 s, clock stands", async ({ page }) => {
     await page.goto("/");

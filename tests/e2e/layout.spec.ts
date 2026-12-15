@@ -1,13 +1,22 @@
 // Team B acceptance (plan 7.3, team-b.md "Abnahme B" point 2 and 4): style rules, scene size by formula,
-// hit areas, nothing over the scene, no text overflow, first picture, fonts. Uses ?storydemo=1 until step 2.
+// hit areas, nothing over the scene, no text overflow, first picture, fonts. Runs on the wired game with fixtures.
 import { expect, test, type Page } from "@playwright/test";
+import { openFixture, openMore, type Fixture } from "./helpers.ts";
 
 type Box = { x: number; y: number; w: number; h: number };
 
+/** real game states (fixtures from the lead, tests/fixtures) instead of the former ?storydemo mirror */
 async function openDemo(page: Page, scenario: string) {
-  await page.goto(`/?storydemo=1&demo=${scenario}`);
-  await page.waitForFunction(() => document.querySelector(".hud") && (window as any).__solar?.state);
-  if (scenario !== "fresh") await page.waitForFunction(() => document.documentElement.dataset.demoReady === "1", null, { timeout: 120_000 });
+  const fx: Record<string, Fixture> = { p1: "p1", p2: "p2", sheet: "p2", p3: "p3order", p5: "p5ring3", wrap: "wrap" };
+  if (scenario === "fresh") {
+    await page.goto("/");
+    await page.waitForFunction(() => document.querySelector(".hud") && (window as any).__solar?.story);
+  } else await openFixture(page, fx[scenario]);
+  if (scenario === "sheet") await openMore(page, "build");
+  if (scenario === "wrap") {
+    await expect(page.locator(".goalrow")).toBeVisible({ timeout: 15_000 });
+    await page.locator(".goalrow").click();
+  }
   await page.waitForTimeout(700);
 }
 
@@ -141,7 +150,8 @@ for (const scenario of ["fresh", "p1", "p2", "sheet", "p3", "p5", "wrap"]) {
 
 test("DE 360 x 640, phase 3: no text overflow in header, goal row and dock", async ({ browser }, info) => {
   test.skip(info.project.use.viewport?.width !== 360, "only on the small Android profile");
-  const ctx = await browser.newContext({ ...info.project.use, locale: "de-DE" });
+  const { browserName: _b, launchOptions: _l, ...use } = info.project.use as Record<string, unknown>;
+  const ctx = await browser.newContext({ ...(use as object), locale: "de-DE" });
   const page = await ctx.newPage();
   await openDemo(page, "p3");
   const res = await page.evaluate(() => {
@@ -167,7 +177,7 @@ test("fonts: Big Shoulders Stencil loads, no Instrument Serif or Inter Tight", a
 });
 
 test("?debug=layout shows viewport, visualViewport, safe areas, mode and scene rect", async ({ page }) => {
-  await page.goto("/?debug=layout&storydemo=1");
+  await page.goto("/?debug=layout");
   await page.waitForSelector(".debug-layout");
   const txt = await page.locator(".debug-layout").textContent();
   for (const k of ["layout viewport", "visualViewport", "safe area", "mode ", "scene "]) expect(txt).toContain(k);

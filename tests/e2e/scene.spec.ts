@@ -12,10 +12,25 @@ async function open(page: Page, qs: string): Promise<void> {
 
 const mode = (page: Page) => page.evaluate(() => (window as any).__scene.mode as string);
 
-test.describe("scene (team C)", () => {
-  test.use({ viewport: { width: 375, height: 553 }, deviceScaleFactor: 2, hasTouch: true });
+/** WebGL2 available in this browser? WebKit on Linux (and possibly headless Firefox) has none: there the
+ *  WebGL checks are skipped, the fallback checks stay (plan 5.4 point 2, integration step 2 point 10) */
+async function needGl(page: Page, browserName: string): Promise<void> {
+  if (browserName === "chromium") return; // SwiftShader: WebGL2 is required here
+  await page.goto("/render-test.html?ui=0&gl=0");
+  const gl = await page.evaluate(() => !!document.createElement("canvas").getContext("webgl2"));
+  test.skip(!gl, `${browserName} has no WebGL2 here: fallback allowed`);
+}
 
-  test("1: phase 1 open: satellite >= 150 px wide, Earth >= 25 % of the field", async ({ page }) => {
+test.describe("scene (team C)", () => {
+  // render-test.html is a dev page (not in dist): served by the vite dev server (second webServer)
+  test.use({ viewport: { width: 375, height: 553 }, deviceScaleFactor: 2, hasTouch: true, baseURL: "http://localhost:4181" });
+  // device independent: one run per browser
+  test.beforeEach(({}, info) => {
+    test.skip(!info.project.name.endsWith("-iphone"), "fixed viewport, runs once per browser");
+  });
+
+  test("1: phase 1 open: satellite >= 150 px wide, Earth >= 25 % of the field", async ({ page, browserName }) => {
+    await needGl(page, browserName);
     await open(page, `phase=1&open=1&cells=12&${FIELD}`);
     expect(await mode(page)).toBe("webgl");
     const f = await page.evaluate(() => (window as any).__scene.focusRect());
@@ -28,7 +43,8 @@ test.describe("scene (team C)", () => {
     expect(e.fieldShare).toBeGreaterThanOrEqual(0.25);
   });
 
-  test("2: phase 1 folded, lights 0: ink >= 15 % of the Earth pixels (screenshot)", async ({ page }) => {
+  test("2: phase 1 folded, lights 0: ink >= 15 % of the Earth pixels (screenshot)", async ({ page, browserName }) => {
+    await needGl(page, browserName);
     await open(page, `phase=1&open=0&cells=0&wings=0&smallsats=0&lights=0&chrome=0&${FIELD}`);
     const e = await page.evaluate(() => (window as any).__renderDebug.measureEarth());
     expect(e.inkShare).toBeGreaterThanOrEqual(0.15);
@@ -77,7 +93,8 @@ test.describe("scene (team C)", () => {
     });
   }
 
-  test("4: ?glfail=shader: fallback within 3 s, reason shader", async ({ page }) => {
+  test("4: ?glfail=shader: fallback within 3 s, reason shader", async ({ page, browserName }) => {
+    await needGl(page, browserName);
     await page.goto(`/render-test.html?ui=0&t=42&phase=1&glfail=shader&${FIELD}`);
     const t0 = Date.now();
     await page.waitForFunction(() => (window as any).__scene?.mode === "fallback", null, { timeout: 3000 });
@@ -87,7 +104,8 @@ test.describe("scene (team C)", () => {
     expect(info.shaderLog).toBeTruthy();
   });
 
-  test("5: lost context: fallback within 3 s, restored: webgl again, same handle", async ({ page }) => {
+  test("5: lost context: fallback within 3 s, restored: webgl again, same handle", async ({ page, browserName }) => {
+    await needGl(page, browserName);
     await open(page, `phase=1&${FIELD}`);
     await page.evaluate(() => {
       const w = window as any;
@@ -104,7 +122,8 @@ test.describe("scene (team C)", () => {
     expect(await page.evaluate(() => (window as any).__before === (window as any).__scene)).toBe(true);
   });
 
-  test("6: hidden tab for 5 s, then visible: webgl", async ({ page }) => {
+  test("6: hidden tab for 5 s, then visible: webgl", async ({ page, browserName }) => {
+    await needGl(page, browserName);
     await page.addInitScript(() => {
       const w = window as any;
       w.__hidden = true;
@@ -124,7 +143,8 @@ test.describe("scene (team C)", () => {
     expect((await page.evaluate(() => (window as any).__modes.length))).toBe(0);
   });
 
-  test("7: keepFit with a 260 px sheet: same size, centre in the visible rest", async ({ page }) => {
+  test("7: keepFit with a 260 px sheet: same size, centre in the visible rest", async ({ page, browserName }) => {
+    await needGl(page, browserName);
     await open(page, `phase=1&open=1&${FIELD}`);
     const a = await page.evaluate(() => (window as any).__scene.focusRect());
     await page.evaluate(() => (window as any).__scene.setSafeArea({ top: 34, right: 28, bottom: 260, left: 0 }, { keepFit: true }));

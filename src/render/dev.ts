@@ -109,7 +109,7 @@ function view(): SceneView {
     flareLeft: state.flare ? 9 : 0,
     boostLeft: state.boost ? 10 : 0,
     panelOpen: state.open,
-    ...(state.lights === null ? {} : { earthLights: state.lights }),
+    earthLights: state.lights ?? 0.3,
     beam: state.beam,
     ghost: state.ghost,
     ghostFill: state.ghostFill,

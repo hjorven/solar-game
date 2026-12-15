@@ -28,7 +28,6 @@ import { createLaunchSheet } from "./launchSheet.ts";
 import { createEarthGauge } from "./earthGauge.ts";
 import { icon } from "./icons.ts";
 import { deriveOutput } from "./storyFallback.ts";
-import { createDemo, demoScenario } from "./storyDemo.ts";
 import { mountDebugLayout, techInfoContent } from "./techInfo.ts";
 import { runtime } from "./runtime.ts";
 
@@ -121,8 +120,6 @@ function place(el: HTMLElement, r: ScreenRect | null): void {
 
 export function createUI(ctx: Ctx, root: HTMLElement, hooks: Hooks): UI & StoryUi {
   runtime.hooks = hooks;
-  const scn = demoScenario();
-  const demo = scn ? createDemo(scn) : null;
   const fineMq = matchMedia("(pointer: fine)");
 
   // ---------- header ----------
@@ -202,17 +199,14 @@ export function createUI(ctx: Ctx, root: HTMLElement, hooks: Hooks): UI & StoryU
   root.classList.add("game-surface");
 
   // ---------- story output ----------
+  // the story layer (main.ts) feeds story() every frame. Until its first output only the menu shows
+  // (no derived or demo output: what the player sees always comes from the director)
   let extOut: StoryOutput | null = null;
-  let extAt = 0;
-  let derived: StoryOutput = deriveOutput(ctx.s);
+  const initial: StoryOutput = { ...deriveOutput(ctx.s), unlocks: new Set<UiUnlock>(["menu"]), clockRunning: false };
   let logSource: (() => LogLine[]) | null = null;
   const seenLines: LogLine[] = [];
-  function out(now = performance.now()): StoryOutput {
-    if (extOut && now - extAt < 1000) return extOut;
-    return derived;
-  }
-  function refreshDerived(now: number) {
-    derived = demo ? demo.output(ctx.s, now) : deriveOutput(ctx.s);
+  function out(_now?: number): StoryOutput {
+    return extOut ?? initial;
   }
 
   // ---------- layout ----------
@@ -278,8 +272,9 @@ export function createUI(ctx: Ctx, root: HTMLElement, hooks: Hooks): UI & StoryU
     if (!sa.width || !sa.height) return;
     const rr = radio.el.getBoundingClientRect();
     const sc = scale.rail.getBoundingClientRect();
-    const top = Math.max(0, Math.round(rr.bottom - sa.top));
-    const right = Math.max(0, Math.round(sa.right - sc.left));
+    const top = radio.el.hidden || !rr.height ? plan.sceneInsets.top : Math.max(0, Math.round(rr.bottom - sa.top));
+    // the scale's column is reserved per mode even while the scale is still hidden (plan 3.5: fixed insets)
+    const right = scale.el.hidden || !sc.width ? plan.sceneInsets.right : Math.max(0, Math.round(sa.right - sc.left));
     let bottom = 0;
     if (!sheet.el.hidden) {
       const sh = sheet.el.getBoundingClientRect();
@@ -329,7 +324,7 @@ export function createUI(ctx: Ctx, root: HTMLElement, hooks: Hooks): UI & StoryU
   let shownTab: TabName = ctx.tab;
 
   function logLines(): LogLine[] {
-    return logSource ? logSource() : demo ? demo.logLines() : seenLines;
+    return logSource ? logSource() : seenLines;
   }
   function renderLog() {
     logbook.render(logLines());
@@ -370,7 +365,6 @@ export function createUI(ctx: Ctx, root: HTMLElement, hooks: Hooks): UI & StoryU
   );
 
   function panelTap() {
-    demo?.unfold();
     if (hooks.onPanelButton) hooks.onPanelButton();
     else if (ctx.active && ctx.s.phase <= 2) tap(ctx.s);
   }
@@ -444,7 +438,6 @@ export function createUI(ctx: Ctx, root: HTMLElement, hooks: Hooks): UI & StoryU
   function update() {
     const s = ctx.s;
     const now = performance.now();
-    refreshDerived(now);
     const o = out(now);
     const u = o.unlocks;
     // flags for the split
@@ -573,7 +566,6 @@ export function createUI(ctx: Ctx, root: HTMLElement, hooks: Hooks): UI & StoryU
   function events(ev: GameEvent[]) {
     const fxa = ctx.audio;
     const vib = ctx.settings.vibration;
-    demo?.onEvents(ev);
     for (const e of ev) {
       switch (e.type) {
         case "tap":
@@ -753,19 +745,6 @@ export function createUI(ctx: Ctx, root: HTMLElement, hooks: Hooks): UI & StoryU
     return { mode: p.mode, w: p.w, h: p.h, scene: p.scene, sceneInsets: p.sceneInsets, scaleW: p.scaleW, sheetH: p.mode === "phone" ? phoneSheetH(measurer.current().h, measurer.current().sat) : null };
   }
 
-  // ---------- demo scenario ----------
-  if (demo) {
-    void demo.prepare(ctx.s).then(() => {
-      ctx.applySettings();
-      ctx.scene.event({ type: "phaseChanged", phase: Math.min(5, ctx.s.phase) as Phase });
-      relayout();
-      if (demo.scenario === "sheet") openTab("build");
-      if (demo.scenario === "log") openTab("log");
-      if (demo.scenario === "wrap") openTab("launch");
-      document.documentElement.dataset.demoReady = "1";
-    });
-  }
-
   relayout();
 
   const ui = {
@@ -799,9 +778,10 @@ export function createUI(ctx: Ctx, root: HTMLElement, hooks: Hooks): UI & StoryU
     setBand,
     // StoryUi
     story(o: StoryOutput) {
+      const first = extOut === null;
       extOut = o;
-      extAt = performance.now();
-      radio.story(o, extAt);
+      radio.story(o, performance.now());
+      if (first) update();
     },
     setLogSource(read: () => LogLine[]) {
       logSource = read;

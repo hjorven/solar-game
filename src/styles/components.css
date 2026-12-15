@@ -171,6 +171,9 @@ input.range:disabled::-webkit-slider-thumb { background: var(--ctl-line); outlin
 .build-head h2 { flex: none; }
 .build-head .caps { display: none; }
 .build-head .qty { flex: 1 1 auto; max-width: 320px; }
+/* phone sheet: the tab already names the list; the amount switch gets the whole row (3 rows stay visible on 360 x 640) */
+#app[data-mode="phone"] .sheet .build-head > :not(.qty), #app[data-mode="phone-land"] .sheet .build-head > :not(.qty) { display: none; }
+#app[data-mode="phone"] .sheet .build-head .qty, #app[data-mode="phone-land"] .sheet .build-head .qty { max-width: none; }
 
 .rows { margin: 0 -12px; }
 .row { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 8px 12px; border-top: 1px solid var(--line); min-height: 64px; }

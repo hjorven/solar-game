@@ -5,7 +5,7 @@ import { t } from "../i18n/i18n.ts";
 import type { ActiveLine, StoryOutput } from "../story/types.ts";
 import { h, setText, toggle } from "./dom.ts";
 
-const CHAR_MS = 25;
+export const CHAR_MS = 25;
 
 interface Shown {
   key: string;

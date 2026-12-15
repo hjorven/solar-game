@@ -6,6 +6,7 @@ import { h, setText } from "./dom.ts";
 import { openModal, type Modal } from "./app.ts";
 import { area, dur, energy, mass } from "./format.ts";
 import { runtime, setSkipIntro, skipIntro } from "./runtime.ts";
+import type { Phase } from "../render/types.ts";
 
 function seg<T extends string>(opts: [T, string][], cur: T, onPick: (v: T) => void, label: string): HTMLElement {
   const el = h("div", { class: "seg", role: "group", "aria-label": label });
@@ -26,6 +27,22 @@ function row(label: string, control: HTMLElement, id?: string): HTMLElement {
   return h("div", { class: "set-row" }, h("label", id ? { for: id } : null, label), control);
 }
 
+/** earlier boards of this star (zoom back to the satellite, station, ...); shown from phase 2 on */
+function boardList(ctx: Ctx, close: () => void): HTMLElement | "" {
+  const max = Math.min(5, ctx.s.phase);
+  if (max < 2) return "";
+  const list = h("div", { class: "btn-row boards", role: "group", "aria-label": t("a11y.boards") });
+  for (let p = 1; p <= max; p++) {
+    const b = h("button", { type: "button", class: "btn", "aria-pressed": String(ctx.scene.board() === p) }, `${p} · ${t("phase." + p)}`);
+    b.addEventListener("click", () => {
+      ctx.scene.showBoard(p as Phase);
+      close();
+    });
+    list.append(b);
+  }
+  return h("div", null, h("h3", null, t("a11y.boards")), list);
+}
+
 export function openMenu(ctx: Ctx, actions: { onImport: (s: GameState) => void; onReset: () => void; openStars: () => void; markExported: () => void }): Modal {
   const st = ctx.settings;
   const apply = () => ctx.applySettings();
@@ -38,14 +55,17 @@ export function openMenu(ctx: Ctx, actions: { onImport: (s: GameState) => void; 
     });
     return r;
   };
+  const boards = () => boardList(ctx, () => m.close());
   const sysReduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const reducedNow = st.reduced ?? sysReduced;
   const content = h(
     "div",
     null,
     h("h2", null, t("menu.title")),
+    boards(),
     h("h3", null, t("menu.settings")),
     row(t("menu.language"), seg([["en", "English"], ["de", "Deutsch"]], (st.lang ?? (document.documentElement.lang as "en" | "de")) || "en", (v) => ((st.lang = v), apply()), t("menu.language"))),
+    row(t("hud.sound"), seg([["on", t("menu.on")], ["off", t("menu.off")]], st.muted ? "off" : "on", (v) => ((st.muted = v === "off"), ctx.audio.unlock(), apply()), t("hud.sound")), "set-sound"),
     row(t("menu.effects"), vol(st.fx, (x) => (st.fx = x), t("menu.effects")), "set-fx"),
     row(t("menu.music"), vol(st.music, (x) => (st.music = x), t("menu.music")), "set-music"),
     "vibrate" in navigator ? row(t("menu.vibration"), seg([["on", t("menu.on")], ["off", t("menu.off")]], st.vibration ? "on" : "off", (v) => ((st.vibration = v === "on"), apply()), t("menu.vibration"))) : "",

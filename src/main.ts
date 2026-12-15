@@ -20,7 +20,10 @@ import {
 } from "./core/index.ts";
 import { createScene } from "./render/scene.ts";
 import type { SceneHandle, SceneView } from "./render/types.ts";
-import { detectLang, setLang, t, setPseudo } from "./i18n/i18n.ts";
+import { createStory } from "./story/director.ts";
+import type { StoryDirector, StoryOutput } from "./story/types.ts";
+import type { GameEvent } from "./core/events.ts";
+import { detectLang, setLang, t, setPseudo, lang } from "./i18n/i18n.ts";
 import { AudioEngine } from "./audio/engine.ts";
 import { loadSettings, saveSettings, loadLocal, saveLocal } from "./platform/settings.ts";
 import { readSave, writeSave, clearSave, requestPersist } from "./platform/storage.ts";
@@ -31,9 +34,11 @@ import type { Ctx, TabName } from "./ui/ctx.ts";
 import { createUI, openModal } from "./ui/app.ts";
 import { openMenu, openMigrate, openOtherTab, openWelcome } from "./ui/menu.ts";
 import { h } from "./ui/dom.ts";
+import { CHAR_MS } from "./ui/radio.ts";
 
 const q = new URLSearchParams(location.search);
-const DEBUG = q.has("debug");
+// ?debug=layout only shows the layout probe (Team B); the debug panel is ?debug=1 (or any other value)
+const DEBUG = q.has("debug") && q.get("debug") !== "layout";
 if (q.has("pseudo")) setPseudo(true);
 
 // ---------- environment ----------
@@ -76,6 +81,7 @@ root.textContent = "";
 const audio = new AudioEngine();
 const stubScene: SceneHandle = {
   ok: true,
+  mode: "webgl",
   frame() {},
   event() {},
   zoomBy() {},
@@ -84,6 +90,10 @@ const stubScene: SceneHandle = {
   describe: () => "",
   setIdle() {},
   dispose() {},
+  setSafeArea() {},
+  focusRect: () => null,
+  flareRect: () => null,
+  techInfo: () => ({ mode: "webgl", reason: null, webgl: 0, renderer: null, shaderLog: null, probe: null, dpr: devicePixelRatio, tablePx: 0 }),
 };
 let resetting = false;
 const ctx: Ctx = {
@@ -98,7 +108,9 @@ const ctx: Ctx = {
   active: false,
   setTab(tab: TabName) {
     ctx.tab = tab;
-    ui.layout();
+    // insets measured before the scene existed
+if (lastInsets) ctx.scene.setSafeArea(lastInsets.insets, { keepFit: lastInsets.keepFit });
+ui.layout();
     if (tab === "stars") ui.stars.refresh();
   },
   toast() {},
@@ -110,25 +122,64 @@ const ctx: Ctx = {
   rerender: () => ui.update(),
 };
 
+let lastInsets: { insets: import("./render/types.ts").Insets; keepFit: boolean } | null = null;
+// ---------- story (plan 1 and 2, integration step 2) ----------
+let story: StoryDirector = createStory(ctx.s.meta.story);
+let out: StoryOutput | null = null;
+/** the game clock stands until the panel is unfolded (plan 2.1). Updated from every story output */
+const clockRunning = () => out?.clockRunning ?? false;
+function storyStep(events: readonly GameEvent[], now: number): StoryOutput {
+  out = story.update(ctx.s, events, now, lang());
+  return out;
+}
+/** a tap on the panel: scene, fallback picture, hidden button or Space (plan 2.1, four ways) */
+function panelTap(): void {
+  if (!ctx.active) return;
+  audio.unlock();
+  const wasRunning = clockRunning();
+  story.panelTapped(performance.now());
+  // the unfolding tap itself only opens the panel; from then on taps give energy (phase 1 and 2)
+  if (wasRunning && ctx.s.phase <= 2) tap(ctx.s);
+  if (!wasRunning) storyStep([], performance.now());
+}
+
 const ui = createUI(ctx, root, {
   openMenu: () => menu(),
   onTravel: (card) => travel(card as CardId | undefined),
+  onPanelButton: () => panelTap(),
+  onSheet: (sheet) => story.uiOpened(sheet),
+  onSkipIntro: (on) => story.setSkipIntro(on),
+  onCreditsTap: () => story.skipCredits(),
+  onSceneInsets: (insets, keepFit) => {
+    lastInsets = { insets, keepFit };
+    ctx.scene.setSafeArea(insets, { keepFit });
+  },
 });
+ui.setLogSource(() => story.logLines(lang()));
 
 // ---------- scene ----------
 ctx.scene = createScene(ui.sceneHost, {
   onTap() {
-    if (!ctx.active) return;
-    audio.unlock();
-    if (ctx.s.phase <= 2) tap(ctx.s);
+    panelTap();
   },
   onFlareClick() {
-    if (ctx.active) catchFlare(ctx.s);
+    if (ctx.active && clockRunning()) catchFlare(ctx.s);
   },
   onInput() {
     markInput();
   },
+  onModeChange(mode, reason) {
+    // the UI shows (and removes) its small fallback note from ctx.scene.mode on the next update
+    docEl.dataset.scene = mode;
+    if (reason) docEl.dataset.sceneReason = reason;
+    else delete docEl.dataset.sceneReason;
+    ui.update();
+  },
+  onFallback(reason) {
+    console.info("[scene] fallback:", reason);
+  },
 });
+ui.layout();
 
 // ---------- settings ----------
 let palette = scenePalette(tokens(colourFor(ctx.s.star.look, ctx.s.starN === 0 ? ctx.s.seed : null), settings.paper));
@@ -162,6 +213,7 @@ function quality(): SceneView["quality"] {
 // ---------- saving ----------
 function saveNow(): void {
   if (!ctx.active || resetting) return;
+  ctx.s.meta.story = story.save();
   const r = writeSave(serialize(ctx.s));
   ui.setBand("savefail", r === "ok" ? null : t("sys.saveFail"), r === "ok" ? undefined : { label: t("menu.export"), run: () => menu() });
 }
@@ -203,10 +255,13 @@ function openStars(): void {
 }
 
 function travel(card?: CardId): void {
+  ctx.s.meta.story = story.save();
   const ns = prestige(ctx.s, card);
   if (!ns) return;
   ctx.s = ns;
   stepper.acc = 0;
+  story.newRun();
+  storyStep(drainEvents(ns), performance.now());
   applySettings();
   ui.rebuildAll();
   ctx.scene.event({ type: "phaseChanged", phase: ns.phase as 1 });
@@ -227,13 +282,33 @@ function markInput(): void {
   }
 }
 for (const ev of ["pointerdown", "keydown", "wheel"]) document.addEventListener(ev, () => markInput(), { passive: true, capture: true });
-document.addEventListener("pointerdown", () => audio.unlock(), { once: false, passive: true });
+// iOS unlocks audio only in some gestures (plan 4.6): try all of them
+for (const ev of ["pointerdown", "pointerup", "touchend", "click"]) document.addEventListener(ev, () => audio.unlock(), { passive: true, capture: true });
 document.addEventListener("keydown", (e) => {
   audio.unlock();
   ui.keyboard(e);
 });
 // keep the Space key from scrolling, double-tap zoom etc. is handled by CSS (touch-action)
 addEventListener("resize", () => ui.layout());
+
+// ---------- radio sound (plan 4.6): static at each new line, a soft stroke every 3 typed characters ----------
+let soundLine = "";
+let soundChars = 0;
+function radioSound(o: StoryOutput, now: number): void {
+  const l = o.line;
+  if (!l) return;
+  if (l.id + l.shownAt !== soundLine) {
+    soundLine = l.id + l.shownAt;
+    soundChars = 0;
+    if (now - l.shownAt < 500) audio.radio();
+  }
+  if (reducedMotion()) return;
+  const typed = Math.min(l.text.length, Math.floor((now - l.shownAt) / CHAR_MS));
+  if (typed - soundChars >= 3) {
+    soundChars = typed - (typed % 3);
+    audio.key();
+  }
+}
 
 // ---------- loop ----------
 const stepper = new Stepper();
@@ -249,21 +324,35 @@ function frame(now: number): void {
   lastFrame = now;
   if (dt < 0) dt = 0;
   const s = ctx.s;
+  let ev: GameEvent[] = [];
   if (ctx.active && !catchingUp) {
-    if (dt > 1500 && speed === 1) {
-      // lost frames (background, sleep): recompute like an absence
-      const sec = dt / 1000;
-      if (sec >= 60) beginAbsence(sec);
-      else startOffline(s, sec).runAll();
-    } else stepper.advance(s, Math.min(dt, 250) * speed, Math.max(50, Math.ceil(speed * 3)));
-    const ev = drainEvents(ctx.s);
-    if (ev.length) ui.events(ev);
+    // the core only ticks once the panel is unfolded (plan 2.1, T13), also for lost frames
+    if (clockRunning()) {
+      if (dt > 1500 && speed === 1) {
+        // lost frames (background, sleep): recompute like an absence
+        const sec = dt / 1000;
+        if (sec >= 60) beginAbsence(sec);
+        else startOffline(s, sec).runAll();
+      } else stepper.advance(s, Math.min(dt, 250) * speed, Math.max(50, Math.ceil(speed * 3)));
+    }
+    ev = drainEvents(ctx.s);
+  }
+  if (ctx.active && !catchingUp) {
+    const o = storyStep(ev, now);
+    ui.story(o);
+    radioSound(o, now);
+  }
+  if (ev.length) {
+    ui.events(ev);
+    for (const e of ev) if (e.type === "phaseChanged" || e.type === "ringClosed") ctx.scene.event({ type: "showEarth", ms: 1500 });
   }
   if (!idle && now - lastInputMs > 20_000) {
     idle = true;
     ctx.scene.setIdle(true);
   }
   view = sceneView(ctx.s, { palette, paper: settings.paper, reducedMotion: reducedMotion(), quality: quality() });
+  if (out) Object.assign(view, out.scene);
+  else view.panelOpen = false;
   (ui as unknown as { view: SceneView }).view = view;
   ctx.scene.frame(view, now);
   // the drone follows the brightness of the sun
@@ -275,12 +364,29 @@ function frame(now: number): void {
   }
 }
 
+/** building with the largest gain during an absence (for the "back" radio line, plan 1.3) */
+function counts(s: GameState): Record<string, number> {
+  return { ...s.gen, ...s.mass };
+}
+function mostBuilt(before: Record<string, number>, s: GameState): { id: string; n: number } | null {
+  const after = counts(s);
+  let best: { id: string; n: number } | null = null;
+  for (const id of Object.keys(after)) {
+    const n = (after[id] ?? 0) - (before[id] ?? 0);
+    if (n > 0 && (!best || n > best.n)) best = { id, n };
+  }
+  return best;
+}
+
 function beginAbsence(sec: number): void {
   catchingUp = true;
+  const before = counts(ctx.s);
   const job = startOffline(ctx.s, sec);
   openWelcome(ctx, job, sec, () => {
     job.runAll();
-    drainEvents(ctx.s);
+    // the story sees the kept events (phase, rings, projects) so lines and unlocks follow
+    storyStep(drainEvents(ctx.s), performance.now());
+    story.noteReturn(sec, mostBuilt(before, ctx.s));
     catchingUp = false;
     lastFrame = performance.now();
     ui.rebuildAll();
@@ -306,8 +412,10 @@ addEventListener("pagehide", () => saveNow());
 function start(): void {
   ctx.active = true;
   requestPersist();
-  // absence since the last save
-  if (hadSave && savedAt > 0) {
+  // the director decides whether the clock runs (old saves skip the intro)
+  storyStep([], performance.now());
+  // absence since the last save (only with a running clock, plan 2.1)
+  if (hadSave && savedAt > 0 && clockRunning()) {
     const away = (Date.now() - savedAt) / 1000;
     if (away >= 60) beginAbsence(away);
     else if (away > 0) startOffline(ctx.s, away).runAll();
@@ -353,7 +461,10 @@ function lockAndStart(): void {
       if (!ctx.active) {
         // another tab may have saved meanwhile
         const fresh = loadState();
-        if (fresh) ctx.s = fresh;
+        if (fresh) {
+          ctx.s = fresh;
+          story = createStory(fresh.meta.story);
+        }
         start();
       }
     },
@@ -395,6 +506,10 @@ w.__solar = {
   },
   save: saveNow,
   ctx,
+  get story() {
+    return out;
+  },
+  storyDirector: () => story,
 };
 if (DEBUG) {
   void import("./debug/panel.ts").then((m) =>

@@ -46,5 +46,13 @@ export function sceneView(s: GameState, opts: Partial<Pick<SceneView, "palette" 
     done: s.done,
     flareLeft: flareLeft(s),
     boostLeft: boostLeft(s),
+    // story hints: neutral defaults, main.ts overwrites them with StoryOutput.scene every frame
+    panelOpen: true,
+    earthLights: s.m.P > 1 ? Math.max(0, Math.min(1, Math.log10(s.m.P) / Math.log10(1.9e13))) : 0,
+    beam: s.m.P >= 5,
+    ghost: null,
+    ghostFill: 0,
+    highlight: null,
+    creditsT: null,
   };
 }

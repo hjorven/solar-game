@@ -3,7 +3,7 @@ import { colourFor, contrast, deltaE, ENDLESS_COLOURS, tokens } from "../../src/
 
 // accent text is only used on --bg (plaques on --bg2 switch it to ink, components.css .plaque)
 test("text colours reach 4.5:1 for 7 stars and 3 endless colours, dark and paper", async ({}, info) => {
-  test.skip(info.project.name !== "pc", "pure computation, once");
+  test.skip(!info.project.name.endsWith("-pc"), "pure computation, once");
   const fails: string[] = [];
   const looks: [string, ReturnType<typeof colourFor>][] = [];
   for (let n = 1; n <= 7; n++) looks.push(["star " + n, colourFor(n, null)]);
@@ -29,7 +29,7 @@ test("text colours reach 4.5:1 for 7 stars and 3 endless colours, dark and paper
 
 // plan 2.4 / 7.3: control borders 3:1, the accent stays distinguishable from the ink (\u0394E >= 40, >= 1.3:1)
 test("control borders 3:1, accent vs ink \u0394E 40 and 1.3:1, for 7 stars and 3 endless colours", async ({}, info) => {
-  test.skip(info.project.name !== "pc", "pure computation, once");
+  test.skip(!info.project.name.endsWith("-pc"), "pure computation, once");
   expect(ENDLESS_COLOURS.length).toBe(3);
   const fails: string[] = [];
   const looks: [string, ReturnType<typeof colourFor>][] = [];

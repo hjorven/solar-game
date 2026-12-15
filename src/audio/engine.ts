@@ -12,11 +12,20 @@ export class AudioEngine {
   private lastPluck = 0;
   private plucksThisSecond: number[] = [];
 
-  /** call from a user gesture */
+  private noiseBuf: AudioBuffer | null = null;
+
+  /** call from a user gesture (pointerdown, pointerup, touchend, click, keydown: iOS needs one of the later ones) */
   unlock(): void {
     if (this.ctx) {
-      if (this.ctx.state === "suspended") void this.ctx.resume();
+      if (this.ctx.state !== "running") void this.ctx.resume().catch(() => {});
       return;
+    }
+    // iOS 17+: play even with the ring/silent switch on, like a game (plan 4.6)
+    try {
+      const as = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+      if (as) as.type = "playback";
+    } catch {
+      /* not supported */
     }
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AC) return;
@@ -52,8 +61,43 @@ export class AudioEngine {
   suspend(): void {
     void this.ctx?.suspend();
   }
+  /** after an app switch iOS leaves the context "interrupted": resume from every state except running */
   resume(): void {
-    if (this.ctx?.state === "suspended") void this.ctx.resume();
+    if (this.ctx && this.ctx.state !== "running") void this.ctx.resume().catch(() => {});
+  }
+
+  /** radio static, 120 ms, at the start of every radio line (plan 4.6) */
+  radio(): void {
+    if (!this.ctx) return;
+    const c = this.ctx;
+    if (!this.noiseBuf) {
+      const len = Math.round(c.sampleRate * 0.12);
+      this.noiseBuf = c.createBuffer(1, len, c.sampleRate);
+      const d = this.noiseBuf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    }
+    const n = c.createBufferSource();
+    n.buffer = this.noiseBuf;
+    const f = c.createBiquadFilter();
+    f.type = "bandpass";
+    f.frequency.value = 2200;
+    f.Q.value = 0.8;
+    const g = c.createGain();
+    const t = c.currentTime;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.06, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+    n.connect(f);
+    f.connect(g);
+    g.connect(this.fx);
+    n.start(t);
+    n.stop(t + 0.13);
+  }
+
+  /** soft teleprinter stroke (every 3 characters while a radio line types) */
+  key(): void {
+    if (!this.ctx) return;
+    this.tone(3200 + Math.random() * 300, "square", 0.012, 0.001, 0.012, this.fx);
   }
 
   private env(g: GainNode, t: number, a: number, peak: number, d: number): void {

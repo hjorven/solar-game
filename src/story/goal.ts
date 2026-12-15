@@ -1,5 +1,5 @@
 // The always visible goal row (plan 2.4, 2.6, 2.7). Title without numbers, values structured for the UI.
-import { flareLeft, flareVisible, goal as coreGoal, type GameState } from "../core/index.ts";
+import { buildingCost, flareLeft, flareVisible, goal as coreGoal, type GameState } from "../core/index.ts";
 import type { GoalView, Lang, StoryFlag } from "./types.ts";
 import { MARKS, markProgress, nextMarkIndex } from "./marks.ts";
 import { orderDef, orderProgress, orderTitle, ORDER_PROJECT_MIN_S } from "./orders.ts";
@@ -64,7 +64,8 @@ export function computeGoal(s: GameState, c: GoalCtx): GoalView {
   // phase 1 tutorial: first cell, then the marks until the station outline appears
   if (s.phase === 1 && !c.skipIntro) {
     if (s.gen.cell <= 1 && s.run.purchases === 0) {
-      return { kind: "buy", title: tr("cell", lang), cost: { e: 10 }, progress: Math.min(1, s.E / 10), eta: s.m.flowE > 0 ? Math.max(0, (10 - s.E) / s.m.flowE) : null, target: { kind: "dock", id: "cell" } };
+      const c = buildingCost(s, "cell", 1).E;
+      return { kind: "buy", title: tr("cell", lang), cost: { e: c }, progress: Math.min(1, s.E / c), eta: s.m.flowE > 0 ? Math.max(0, (c - s.E) / s.m.flowE) : null, target: { kind: "dock", id: "cell" } };
     }
     if (!c.flags.has("stationGhost") && s.m.P < 1e3) return markGoal(s, lang);
   }
